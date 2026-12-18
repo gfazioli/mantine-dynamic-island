@@ -29,7 +29,7 @@ It requires **Mantine 9.x** and **React 19**.
 ## Features
 
 - 💊 **Three presentations**: `Compact` for the pill, with `leading`, a center that truncates and `trailing`; `Expanded` for the card, whose buttons and fields keep their own clicks; `Minimal` for the bubble
-- 🌀 **One spring**: size and corners move together and keep their speed when interrupted; the content cross-fades with a blur, so text never reflows mid-morph
+- 🌀 **Springs**: width, height and corners each spring to the new size, together, and keep their speed when interrupted; the content cross-fades with a blur, so text never reflows mid-morph
 - 🫧 **A second activity as a bubble**: it pinches off the side of the pill, and pressing it brings that activity to the front
 - 🗂️ **A queue with a controller**: `show`, `update`, `dismiss`, `promote`, `expand` and `collapse` from any component with `useDynamicIsland`, or outside React with `dynamicIsland`; `createDynamicIsland` for independent islands
 - 📍 **Inline or fixed**: in the flow of an `AppShell.Header`, or fixed to the top or bottom of the viewport inside the safe area

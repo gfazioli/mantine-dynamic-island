@@ -192,18 +192,20 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
   const parts = Children.toArray(children);
   const part = (type: React.ElementType) =>
     parts.find((child) => isValidElement(child) && child.type === type);
-  const current = local
-    ? activity === null
+  const name = activity ?? 'Activity';
+  const declared =
+    activity === null
       ? undefined
       : {
-          id: activity ?? 'Activity',
-          label: activity ?? 'Activity',
+          id: name,
+          label: name,
           compact: part(DynamicIslandCompact),
           expanded: part(DynamicIslandExpanded),
-        }
-    : queue.activities[0];
-  const next = queue.activities[1];
+        };
+  const current = local ? declared : queue.activities[0];
+  const next = local ? undefined : queue.activities[1];
   const minimal = local ? part(DynamicIslandMinimal) : (next?.minimal ?? next?.label.slice(0, 1));
+  const minimalName = local ? minimalLabel : next?.label;
   const [uncontrolled, setUncontrolled] = useState(defaultExpanded ?? false);
   const expandable = current?.expanded != null;
   const open = expandable && (expanded ?? (local ? uncontrolled : queue.expanded));
@@ -253,6 +255,14 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
     return () => clearTimeout(timeout);
   }, [open, autoCollapse, id]);
 
+  const onSurface = (target: EventTarget) => target === toggle.current || target === clip.current;
+  // A control of the activity's content keeps its own clicks and drags: the nearest interactive
+  // ancestor, inside the island's window and other than the pill itself
+  const isControl = (target: EventTarget) => {
+    const hit = (target as Element).closest?.(interactive);
+    return !!hit && !onSurface(hit) && !!clip.current?.contains(hit);
+  };
+
   function dismiss() {
     if (id == null) return;
     if (open) change(false);
@@ -274,11 +284,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
             event.stopPropagation();
             change(false);
             toggle.current?.focus();
-          } else if (
-            event.key === 'Delete' &&
-            dismissible &&
-            (event.target === toggle.current || event.target === clip.current)
-          ) {
+          } else if (event.key === 'Delete' && dismissible && onSurface(event.target)) {
             dismiss();
           }
         }}
@@ -324,14 +330,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
           tabIndex={!expandable && dismissible ? 0 : undefined}
           onPointerDown={(e) => {
             swiped.current = false;
-            if (
-              !swipeToDismiss ||
-              !dismissible ||
-              e.button !== 0 ||
-              (e.target !== toggle.current &&
-                e.target !== clip.current &&
-                (e.target as Element).closest(interactive))
-            ) {
+            if (!swipeToDismiss || !dismissible || e.button !== 0 || isControl(e.target)) {
               return;
             }
             swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -387,7 +386,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
             aria-hidden={!open}
             inert={!open}
             onClick={(e) => {
-              if (!e.defaultPrevented && !(e.target as Element).closest(interactive)) {
+              if (!e.defaultPrevented && !isControl(e.target)) {
                 change(false);
                 toggle.current?.focus();
               }
@@ -401,7 +400,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
           {...getStyles('minimal')}
           disabled={!split || (local && !onMinimalClick)}
           aria-hidden={!split}
-          aria-label={local ? minimalLabel : next?.label}
+          aria-label={minimalName}
           onClick={() => {
             if (local) onMinimalClick?.();
             else if (next) {
@@ -414,7 +413,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
         </button>
         <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
           {current?.label}
-          {split && `, ${local ? minimalLabel : next?.label}`}
+          {split && `, ${minimalName}`}
         </VisuallyHidden>
       </Box>
     </DynamicIslandProvider>

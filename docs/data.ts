@@ -27,7 +27,7 @@ export interface PackageData {
 export const PACKAGE_DATA: PackageData = {
   packageName: '@gfazioli/mantine-dynamic-island',
   packageDescription:
-    'A Mantine activity pill inspired by Dynamic Island. Expand live progress into controls and keep a second activity visible in a separate bubble.',
+    'A pill for the header of a Mantine app, inspired by Dynamic Island: it carries whatever is running (an upload, a timer, a track, an agent), swells into a card of controls and splits off a second activity as a bubble.',
   mdxFileUrl: 'https://github.com/gfazioli/mantine-dynamic-island/blob/master/docs/docs.mdx',
   repositoryUrl: 'https://github.com/gfazioli/mantine-dynamic-island',
   licenseUrl: 'https://github.com/gfazioli/mantine-dynamic-island/blob/master/LICENSE',

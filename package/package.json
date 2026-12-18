@@ -1,6 +1,6 @@
 {
   "name": "@gfazioli/mantine-dynamic-island",
-  "version": "0.9.3",
+  "version": "1.0.0",
   "description": "A pill for the header of a Mantine app, inspired by Dynamic Island: it carries whatever is running (an upload, a timer, a track, an agent), swells into a card of controls and splits off a second activity as a bubble.",
   "homepage": "https://gfazioli.github.io/mantine-dynamic-island/",
   "packageManager": "yarn@4.0.1",

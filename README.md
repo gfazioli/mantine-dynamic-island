@@ -1,6 +1,6 @@
 # Mantine Dynamic Island
 
-<img alt="Mantine Dynamic Island" src="https://github.com/gfazioli/mantine-dynamic-island/blob/master/logo.jpeg" />
+<img alt="Mantine Dynamic Island" src="https://mantine-extensions.vercel.app/images/mantine-dynamic-island.jpeg" />
 
 <div align="center">
 

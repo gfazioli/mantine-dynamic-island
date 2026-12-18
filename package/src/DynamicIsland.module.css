@@ -158,6 +158,17 @@
   }
 }
 
+/* As wide as the island and never animated, so percentage widths resolve against the island */
+.content {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 100cqi;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .compact,
 .expanded {
   position: absolute;

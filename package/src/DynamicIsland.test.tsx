@@ -1,6 +1,7 @@
 import { render, screen, userEvent } from '@mantine-tests/core';
 import { act, fireEvent } from '@testing-library/react';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { createDynamicIsland, DynamicIsland, dynamicIsland, useDynamicIsland } from './index';
 
 const build = {
@@ -190,5 +191,83 @@ describe('DynamicIsland', () => {
     expect(ref.current?.style.getPropertyValue('--di-radius')).toBe('var(--mantine-radius-xl)');
     rerender(<DynamicIsland ref={ref} activity={null} color="dark.9" autoContrast />);
     expect(ref.current?.style.getPropertyValue('--di-text')).toBe('var(--mantine-color-white)');
+  });
+  it('leaves labels, options and portaled controls of the card their own clicks', () => {
+    const controller = createDynamicIsland([
+      {
+        id: 'player',
+        label: 'Player',
+        compact: 'Playing',
+        expanded: (
+          <>
+            <label>
+              <input type="checkbox" /> Shuffle
+            </label>
+            <div role="option" aria-selected="false">
+              Next track
+            </div>
+            {createPortal(<div data-testid="dropdown">Dropdown item</div>, document.body)}
+            <p>Card text</p>
+          </>
+        ),
+      },
+    ]);
+    render(<DynamicIsland controller={controller} />);
+    act(() => controller.expand());
+    fireEvent.click(screen.getByText('Shuffle'));
+    fireEvent.click(screen.getByRole('option', { hidden: true }));
+    fireEvent.click(screen.getByTestId('dropdown'));
+    fireEvent.keyDown(screen.getByTestId('dropdown'), { key: 'Escape' });
+    expect(controller.getSnapshot().expanded).toBe(true);
+    fireEvent.click(screen.getByText('Card text'));
+    expect(controller.getSnapshot().expanded).toBe(false);
+  });
+  it('dismisses from the closed pill only, with Delete or Backspace, and keeps the focus', async () => {
+    const controller = createDynamicIsland([build, { id: 'job', label: 'Job', compact: 'Queued' }]);
+    render(<DynamicIsland controller={controller} />);
+    act(() => controller.expand());
+    const title = screen.getByText('Running tests');
+    const pointer = (type: string, x: number) =>
+      fireEvent(title, new MouseEvent(type, { bubbles: true, clientX: x, clientY: 0 }));
+    pointer('pointerdown', 0);
+    pointer('pointerup', 140);
+    expect(controller.getSnapshot().activities).toHaveLength(2);
+    act(() => controller.collapse());
+    screen.getByRole('button', { name: 'Tests' }).focus();
+    await userEvent.keyboard('{Backspace}');
+    expect(controller.getSnapshot().activities.map((item) => item.id)).toEqual(['job']);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Job' }));
+  });
+  it('returns the focus to the pill when a control of the card dismisses its activity', () => {
+    const controller = createDynamicIsland();
+    act(() => {
+      controller.show('build', {
+        ...build,
+        expanded: (
+          <button type="button" onClick={() => controller.dismiss('build')}>
+            Stop
+          </button>
+        ),
+      });
+      controller.show('job', { label: 'Job', compact: 'Queued' });
+      controller.expand();
+    });
+    render(<DynamicIsland controller={controller} />);
+    const stop = screen.getByRole('button', { name: 'Stop' });
+    stop.focus();
+    fireEvent.click(stop);
+    expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Job' }));
+  });
+  it('passes attributes to its elements', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    render(
+      <DynamicIsland
+        ref={ref}
+        controller={createDynamicIsland([build])}
+        attributes={{ toggle: { 'data-testid': 'pill' } }}
+      />
+    );
+    expect(screen.getByTestId('pill').tagName).toBe('BUTTON');
+    expect(ref.current?.hasAttribute('attributes')).toBe(false);
   });
 });

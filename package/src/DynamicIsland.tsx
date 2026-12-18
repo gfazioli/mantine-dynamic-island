@@ -41,6 +41,7 @@ export type DynamicIslandStylesNames =
   | 'bubble'
   | 'clip'
   | 'toggle'
+  | 'content'
   | 'compact'
   | 'summary'
   | 'leading'
@@ -134,8 +135,30 @@ const varsResolver = createVarsResolver<DynamicIslandFactory>(
   })
 );
 
-const interactive =
-  'button, input, a, select, textarea, [contenteditable], [role="button"], [role="slider"], [tabindex]';
+// Elements that keep their own clicks and drags inside the card
+const interactive = [
+  'a',
+  'button',
+  'input',
+  'label',
+  'select',
+  'summary',
+  'textarea',
+  '[contenteditable]',
+  '[tabindex]',
+  ...[
+    'button',
+    'checkbox',
+    'combobox',
+    'link',
+    'menuitem',
+    'option',
+    'radio',
+    'slider',
+    'switch',
+    'tab',
+  ].map((role) => `[role="${role}"]`),
+].join(', ');
 
 export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
   const props = useProps('DynamicIsland', defaultProps, input);
@@ -167,6 +190,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
     styles,
     unstyled,
     vars,
+    attributes,
     mod,
     onKeyDown,
     ...others
@@ -182,6 +206,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
     unstyled,
     vars,
     varsResolver,
+    attributes,
   });
   const scope = useRandomClassName();
   const uid = useId().replace(/:/g, '');
@@ -230,10 +255,12 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
     onExpandedChange?.(value);
   }
 
+  // The pill takes the focus back: its toggle, or the window itself for an activity with no card
+  const focusPill = () => (expandable ? toggle.current : clip.current)?.focus();
   const focusPromoted = useRef(false);
   useEffect(() => {
     if (focusPromoted.current) {
-      (expandable ? toggle.current : clip.current)?.focus();
+      focusPill();
       focusPromoted.current = false;
     }
   }, [id, expandable]);
@@ -241,7 +268,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
   const focusedPanel = useRef(false);
   useEffect(() => {
     if (!open && focusedPanel.current) {
-      toggle.current?.focus();
+      focusPill();
       focusedPanel.current = false;
     }
   }, [open]);
@@ -265,6 +292,8 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
 
   function dismiss() {
     if (id == null) return;
+    // Delete on the pill: keep the focus on the island once the next activity moves up
+    focusPromoted.current = !!clip.current?.contains(document.activeElement);
     if (open) change(false);
     if (!local) queue.dismiss(id);
     onDismiss?.(id);
@@ -279,12 +308,16 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
         mod={[{ position, expanded: open, split, idle: !current, reduced }, mod]}
         onKeyDown={(event) => {
           onKeyDown?.(event);
-          if (event.defaultPrevented) return;
+          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
           if (event.key === 'Escape' && open) {
             event.stopPropagation();
             change(false);
             toggle.current?.focus();
-          } else if (event.key === 'Delete' && dismissible && onSurface(event.target)) {
+          } else if (
+            (event.key === 'Delete' || event.key === 'Backspace') &&
+            dismissible &&
+            onSurface(event.target)
+          ) {
             dismiss();
           }
         }}
@@ -330,7 +363,15 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
           tabIndex={!expandable && dismissible ? 0 : undefined}
           onPointerDown={(e) => {
             swiped.current = false;
-            if (!swipeToDismiss || !dismissible || e.button !== 0 || isControl(e.target)) {
+            // A swipe dismisses from the closed pill only: on the open card a drag selects text
+            if (
+              !swipeToDismiss ||
+              !dismissible ||
+              open ||
+              e.button !== 0 ||
+              !e.currentTarget.contains(e.target as Node) ||
+              isControl(e.target)
+            ) {
               return;
             }
             swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
@@ -368,31 +409,37 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
             aria-controls={expandable ? panelId : undefined}
             onClick={() => change(!open)}
           />
-          <div {...getStyles('compact')} ref={motion.compact} aria-hidden="true" inert>
-            <React.Fragment key={id}>{current?.compact}</React.Fragment>
-          </div>
-          {/* The adjacent native toggle provides the keyboard action; controls inside the panel are independent. */}
-          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-          <div
-            {...getStyles('expanded')}
-            id={panelId}
-            ref={motion.expanded}
-            onFocusCapture={() => {
-              focusedPanel.current = true;
-            }}
-            onBlurCapture={() => {
-              focusedPanel.current = false;
-            }}
-            aria-hidden={!open}
-            inert={!open}
-            onClick={(e) => {
-              if (!e.defaultPrevented && !isControl(e.target)) {
-                change(false);
-                toggle.current?.focus();
-              }
-            }}
-          >
-            <React.Fragment key={id}>{current?.expanded}</React.Fragment>
+          <div {...getStyles('content')}>
+            <div {...getStyles('compact')} ref={motion.compact} aria-hidden="true" inert>
+              <React.Fragment key={id}>{current?.compact}</React.Fragment>
+            </div>
+            {/* The adjacent native toggle provides the keyboard action; controls inside the panel are independent. */}
+            {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+            <div
+              {...getStyles('expanded')}
+              id={panelId}
+              ref={motion.expanded}
+              onFocusCapture={() => {
+                focusedPanel.current = true;
+              }}
+              onBlurCapture={() => {
+                focusedPanel.current = false;
+              }}
+              aria-hidden={!open}
+              inert={!open}
+              onClick={(e) => {
+                if (
+                  !e.defaultPrevented &&
+                  e.currentTarget.contains(e.target as Node) &&
+                  !isControl(e.target)
+                ) {
+                  change(false);
+                  toggle.current?.focus();
+                }
+              }}
+            >
+              <React.Fragment key={id}>{current?.expanded}</React.Fragment>
+            </div>
           </div>
         </div>
         <button

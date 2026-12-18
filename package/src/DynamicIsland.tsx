@@ -256,7 +256,13 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
   }
 
   // The pill takes the focus back: its toggle, or the window itself for an activity with no card
-  const focusPill = () => (expandable ? toggle.current : clip.current)?.focus();
+  // Only while the focus is still in the island, or was dropped on the body: never take it back
+  // from wherever the user, or an onDismiss handler, has since moved it
+  const focusPill = () => {
+    const active = document.activeElement;
+    if (active && active !== document.body && !motion.root.current?.contains(active)) return;
+    (expandable ? toggle.current : clip.current)?.focus();
+  };
   const focusPromoted = useRef(false);
   useEffect(() => {
     if (focusPromoted.current) {
@@ -309,7 +315,11 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
         onKeyDown={(event) => {
           onKeyDown?.(event);
           if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
-          if (event.key === 'Escape' && open) {
+          // A combobox with its dropdown open marks its input, as Mantine's Modal expects: the first
+          // Escape closes the dropdown only
+          const ownEscape =
+            (event.target as Element).getAttribute?.('data-mantine-stop-propagation') === 'true';
+          if (event.key === 'Escape' && open && !ownEscape) {
             event.stopPropagation();
             change(false);
             toggle.current?.focus();
@@ -431,6 +441,8 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
                 if (
                   !e.defaultPrevented &&
                   e.currentTarget.contains(e.target as Node) &&
+                  // a drag that selected text ends in a click too: keep the card and the selection
+                  window.getSelection()?.isCollapsed !== false &&
                   !isControl(e.target)
                 ) {
                   change(false);

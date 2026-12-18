@@ -270,4 +270,51 @@ describe('DynamicIsland', () => {
     expect(screen.getByTestId('pill').tagName).toBe('BUTTON');
     expect(ref.current?.hasAttribute('attributes')).toBe(false);
   });
+  it('lets an open dropdown take the first Escape and a text selection keep the card', () => {
+    const controller = createDynamicIsland([
+      {
+        id: 'player',
+        label: 'Player',
+        compact: 'Playing',
+        expanded: (
+          <>
+            <input aria-label="Track" data-mantine-stop-propagation="true" />
+            <p>Blue Hour</p>
+          </>
+        ),
+      },
+    ]);
+    render(<DynamicIsland controller={controller} />);
+    act(() => controller.expand());
+    const input = screen.getByRole('textbox', { name: 'Track', hidden: true });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(controller.getSnapshot().expanded).toBe(true);
+    const text = screen.getByText('Blue Hour');
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    window.getSelection()?.addRange(range);
+    fireEvent.click(text);
+    expect(controller.getSnapshot().expanded).toBe(true);
+    window.getSelection()?.removeAllRanges();
+    fireEvent.keyDown(text, { key: 'Escape' });
+    expect(controller.getSnapshot().expanded).toBe(false);
+  });
+  it('never takes the focus back from where the user moved it', async () => {
+    const dismiss = jest.fn();
+    const island = (label: string) => (
+      <>
+        <DynamicIsland activity={label} onDismiss={dismiss}>
+          <DynamicIsland.Compact trailing={label} />
+        </DynamicIsland>
+        <button type="button">Elsewhere</button>
+      </>
+    );
+    const { rerender } = render(island('Upload 25%'));
+    screen.getByRole('group', { name: 'Upload 25%' }).focus();
+    await userEvent.keyboard('{Delete}');
+    expect(dismiss).toHaveBeenCalledWith('Upload 25%');
+    screen.getByRole('button', { name: 'Elsewhere' }).focus();
+    rerender(island('Upload 50%'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Elsewhere' }));
+  });
 });

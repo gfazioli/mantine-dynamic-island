@@ -5,7 +5,12 @@ const getComponentPath = (componentPath: string) =>
   path.join(process.cwd(), 'package/src', componentPath);
 
 generateDeclarations({
-  componentsPaths: [getComponentPath('Led.tsx')],
+  componentsPaths: [
+    getComponentPath('DynamicIsland.tsx'),
+    getComponentPath('DynamicIslandParts.tsx'),
+    getComponentPath('DynamicIslandExpanded.tsx'),
+    getComponentPath('DynamicIslandMinimal.tsx'),
+  ],
   tsConfigPath: path.join(process.cwd(), 'tsconfig.json'),
   outputPath: path.join(process.cwd(), 'docs'),
 });

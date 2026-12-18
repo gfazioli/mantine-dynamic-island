@@ -12,9 +12,14 @@ export default function HomePage() {
       <PageHeader data={PACKAGE_DATA} />
       <DocsTabs
         docgen={docgen}
-        componentsProps={['Led']}
-        componentsStyles={['Led']}
-        componentPrefix="Led"
+        componentsProps={[
+          'DynamicIsland',
+          'DynamicIslandCompact',
+          'DynamicIslandExpanded',
+          'DynamicIslandMinimal',
+        ]}
+        componentsStyles={['DynamicIsland']}
+        componentPrefix="DynamicIsland"
         stylesApiData={STYLES_API_DATA}
       >
         <Docs />

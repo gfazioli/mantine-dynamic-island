@@ -169,7 +169,7 @@ Children describe one activity in JSX, which suits a component that owns its sta
 
 ## Dismissing
 
-A horizontal swipe on the closed pill dismisses the first activity, so does Delete or Backspace when the pill has the focus; on the open card a drag selects text, as anywhere else. A vertical drag still scrolls the page, and a swipe that starts on a control inside the card is left to the control. With a queue the activity leaves it; with children, `onDismiss` receives the activity's name and you remove it yourself. `swipeToDismiss={false}` turns the swipe off.
+A horizontal swipe on the closed pill dismisses the first activity, so does Delete or Backspace when the pill has the focus; on the open card a drag selects text, as anywhere else. A vertical drag still scrolls the page. With a queue the activity leaves it; with children, `onDismiss` receives the activity's name and you remove it yourself. `swipeToDismiss={false}` turns the swipe off.
 
 ## Accessibility
 

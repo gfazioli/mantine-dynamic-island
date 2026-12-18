@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useIsomorphicEffect } from '@mantine/hooks';
+import { useRef } from 'react';
 
-const useLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+// Per channel: width, height, radius, split
+const DAMPING = [23, 25, 30, 19];
 
 // Measure the final layouts, never the moving clip. Retarget without restarting velocity.
 // `corner` only re-measures when the radius prop changes: the computed style already resolves it.
@@ -15,7 +17,7 @@ export function useIslandMotion(
   const expanded = useRef<HTMLDivElement>(null);
   const motion = useRef<{ value: number[]; velocity: number[] } | null>(null);
 
-  useLayout(() => {
+  useIsomorphicEffect(() => {
     const host = root.current!;
     const small = compact.current!;
     const large = expanded.current!;
@@ -40,7 +42,7 @@ export function useIslandMotion(
       let moving = false;
       target.forEach((goal, i) => {
         const stiffness = i === 3 ? 240 : 300;
-        const damping = [23, 25, 30, 19][i];
+        const damping = DAMPING[i];
         for (let n = 0; n < steps; n += 1) {
           velocity[i] += ((goal - value[i]) * stiffness - velocity[i] * damping) * h;
           value[i] += velocity[i] * h;

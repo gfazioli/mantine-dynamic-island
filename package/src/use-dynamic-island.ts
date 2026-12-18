@@ -14,12 +14,10 @@ export interface DynamicIslandState {
   readonly expanded: boolean;
 }
 
-const empty: DynamicIslandState = { activities: [], expanded: false };
-
 /** Create one store per independent island, or per request when rendering on the server. */
 export function createDynamicIsland(initial: readonly DynamicIslandEntry[] = []) {
-  const serverState = initial.length ? { activities: initial, expanded: false } : empty;
-  let state: DynamicIslandState = serverState;
+  const serverState: DynamicIslandState = { activities: initial, expanded: false };
+  let state = serverState;
   const listeners = new Set<() => void>();
 
   function commit(activities: readonly DynamicIslandEntry[], expanded = state.expanded) {
@@ -27,6 +25,14 @@ export function createDynamicIsland(initial: readonly DynamicIslandEntry[] = [])
     if (activities === state.activities && open === state.expanded) return;
     state = { activities, expanded: open };
     listeners.forEach((notify) => notify());
+  }
+
+  /** Append in arrival order. Showing an existing id replaces it in place. */
+  function show(id: string, activity: DynamicIslandActivity) {
+    const list = [...state.activities];
+    const index = list.findIndex((item) => item.id === id);
+    list[index < 0 ? list.length : index] = { ...activity, id };
+    commit(list);
   }
 
   return {
@@ -38,19 +44,11 @@ export function createDynamicIsland(initial: readonly DynamicIslandEntry[] = [])
     },
     getSnapshot: () => state,
     getServerSnapshot: () => serverState,
-    /** Append in arrival order. Showing an existing id replaces it in place. */
-    show(id: string, activity: DynamicIslandActivity) {
-      const list = [...state.activities];
-      const index = list.findIndex((item) => item.id === id);
-      list[index < 0 ? list.length : index] = { ...activity, id };
-      commit(list);
-    },
+    show,
+    /** Merge fields without moving the activity; an unknown id is ignored */
     update(id: string, patch: Partial<DynamicIslandActivity>) {
-      const list = [...state.activities];
-      const index = list.findIndex((item) => item.id === id);
-      if (index < 0) return;
-      list[index] = { ...list[index], ...patch, id };
-      commit(list);
+      const item = state.activities.find((entry) => entry.id === id);
+      if (item) show(id, { ...item, ...patch });
     },
     dismiss(id: string) {
       const list = state.activities.filter((item) => item.id !== id);

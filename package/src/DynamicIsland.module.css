@@ -57,11 +57,11 @@
   position: absolute;
   top: var(--_top);
   bottom: var(--_bottom);
-  left: 50%;
 }
 
 .shapes,
 .clip {
+  left: 50%;
   width: var(--_width);
   height: var(--_height);
   transform: translateX(calc(-50% - var(--_shift) / 2));
@@ -78,7 +78,7 @@
 
 .pill,
 .bubble {
-  background: var(--di-color, #000);
+  background: var(--di-color);
 }
 
 .pill,
@@ -215,14 +215,14 @@
   max-height: calc(100dvh - 2 * var(--di-offset));
   overflow: auto;
   padding: 18px 20px;
-  border-radius: var(--di-radius, 38px);
+  border-radius: var(--di-radius);
   cursor: pointer;
 }
 
 .root:not([data-expanded]) .compact,
 .root[data-expanded] .expanded {
   opacity: 1;
-  filter: blur(0);
+  filter: none;
   transform: translateX(-50%) scale(1);
   transition-delay: 60ms;
 }

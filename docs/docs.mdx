@@ -145,6 +145,12 @@ An activity is an object with these fields; its `id` is the first argument of `s
 
 While the card is open the bubble hides, and it comes back when the card closes. With no activity the island stays as a small idle pill; render it only when you need it if you would rather it disappeared.
 
+## In an app header
+
+The island's place is the middle of a header. Here it sits in an `AppShell.Header` with no `controller`, so it renders the app-wide queue and any event handler can reach it through `dynamicIsland`. Save and Copy link show a short alert, an activity with no card that a timeout dismisses after two seconds; Sync shows its progress, with a card, and ends in an alert of its own. Press Sync, then Save: the alert spends its two seconds in the bubble, beside the sync.
+
+<Demo data={demos.header} />
+
 ## Children or a queue
 
 Children describe one activity in JSX, which suits a component that owns its state. Name it with `activity`, the accessible label, or pass `activity={null}` for the idle pill. The bubble of a `Minimal` child calls `onMinimalClick`, announced as `minimalLabel`; without the handler it is only a picture. When the island has neither children nor `activity`, it renders its controller's queue.

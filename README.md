@@ -26,6 +26,12 @@ It requires **Mantine 9.x** and **React 19**.
 >
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-dynamic-island/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
+## Video tutorial
+
+[![Add a live activity pill to your header | Mantine Extensions Tutorial 07](https://i.ytimg.com/vi/AOCLR3Cb9z8/maxresdefault.jpg)](https://www.youtube.com/watch?v=AOCLR3Cb9z8)
+
+**Add a live activity pill to your header** (2:08): install Dynamic Island, put DynamicIsland in your header, show an activity from anywhere with dynamicIsland.show, update and dismiss it by its id, give it an expanded view, queue a second activity and see what Enter, Escape, Delete and reduced motion do. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Features
 
 - 💊 **Three presentations**: `Compact` for the pill, with `leading`, a center that truncates and `trailing`; `Expanded` for the card, whose buttons and fields keep their own clicks; `Minimal` for the bubble

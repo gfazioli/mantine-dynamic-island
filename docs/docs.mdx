@@ -1,6 +1,7 @@
 import { Table } from '@mantine/core';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import { PropsTable } from './components/PropsTable/PropsTable';
+import { Tutorial } from './components/Tutorial/Tutorial';
 import * as demos from './demos';
 
 export const activityData = {
@@ -70,6 +71,18 @@ An activity has three presentations, each a child of the island:
 <Demo data={demos.configurator} />
 
 `color` sets the background of the pill, the card and the bubble, black by default. The text stays white unless you set `autoContrast`, which picks black or white for the background; Mantine's theme-wide `autoContrast` applies too.
+
+## Video tutorial
+
+<Tutorial
+  n={7}
+  id="AOCLR3Cb9z8"
+  title="Add a live activity pill to your header"
+  summary="Install Dynamic Island, put DynamicIsland in your header, show an activity from anywhere with dynamicIsland.show, update and dismiss it by its id, give it an expanded view, queue a second activity and see what Enter, Escape, Delete and reduced motion do."
+  version="1.0.0"
+  seconds={127.4}
+  published="2026-12-18"
+/>
 
 ## Live activities
 

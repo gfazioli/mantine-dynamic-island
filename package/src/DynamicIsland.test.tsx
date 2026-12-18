@@ -165,4 +165,30 @@ describe('DynamicIsland', () => {
     expect(controller.getSnapshot().expanded).toBe(false);
     expect(controller.getSnapshot().activities[0].id).toBe('timer');
   });
+  it('keeps the compact slots apart and exposes them to the Styles API', () => {
+    const { container } = render(
+      <DynamicIsland activity="Export" classNames={{ leading: 'lead', trailing: 'trail' }}>
+        <DynamicIsland.Compact leading="Export" trailing="64%">
+          design-tokens.zip
+        </DynamicIsland.Compact>
+      </DynamicIsland>
+    );
+    const summary = container.querySelector('.mantine-DynamicIsland-summary');
+    expect(summary?.children).toHaveLength(3);
+    expect(container.querySelector('.lead')?.textContent).toBe('Export');
+    expect(container.querySelector('.mantine-DynamicIsland-body')?.textContent).toBe(
+      'design-tokens.zip'
+    );
+    expect(container.querySelector('.trail')?.textContent).toBe('64%');
+  });
+  it('picks a readable text color only with autoContrast, and takes theme radii', () => {
+    const ref = React.createRef<HTMLDivElement>();
+    const { rerender } = render(<DynamicIsland ref={ref} activity={null} color="yellow.3" />);
+    expect(ref.current?.style.getPropertyValue('--di-text')).toBe('');
+    rerender(<DynamicIsland ref={ref} activity={null} color="yellow.3" autoContrast radius="xl" />);
+    expect(ref.current?.style.getPropertyValue('--di-text')).toBe('var(--mantine-color-black)');
+    expect(ref.current?.style.getPropertyValue('--di-radius')).toBe('var(--mantine-radius-xl)');
+    rerender(<DynamicIsland ref={ref} activity={null} color="dark.9" autoContrast />);
+    expect(ref.current?.style.getPropertyValue('--di-text')).toBe('var(--mantine-color-white)');
+  });
 });

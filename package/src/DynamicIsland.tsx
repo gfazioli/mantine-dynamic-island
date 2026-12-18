@@ -5,8 +5,12 @@ import {
   ElementProps,
   Factory,
   factory,
+  getAutoContrastValue,
+  getContrastColor,
+  getRadius,
   getThemeColor,
   MantineColor,
+  MantineRadius,
   rem,
   StylesApiProps,
   useProps,
@@ -16,6 +20,7 @@ import {
 } from '@mantine/core';
 import { useMergedRef, useReducedMotion } from '@mantine/hooks';
 import React, { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import { DynamicIslandProvider } from './DynamicIsland.context';
 import {
   DynamicIslandDimensions,
   DynamicIslandMediaVariables,
@@ -37,11 +42,16 @@ export type DynamicIslandStylesNames =
   | 'clip'
   | 'toggle'
   | 'compact'
+  | 'summary'
+  | 'leading'
+  | 'body'
+  | 'trailing'
   | 'expanded'
   | 'minimal';
 export type DynamicIslandCssVariables = {
   root:
     | '--di-color'
+    | '--di-text'
     | '--di-radius'
     | '--di-size'
     | '--di-compact-width'
@@ -75,10 +85,12 @@ export interface DynamicIslandProps
   position?: 'inline' | 'top' | 'bottom';
   /** Distance from the anchor edge */
   offset?: number | string;
-  /** Background of both shapes */
+  /** Background of both shapes, `#000` by default */
   color?: MantineColor;
-  /** Expanded corner radius in pixels */
-  radius?: number;
+  /** Pick black or white text for the `color` background, white by default */
+  autoContrast?: boolean;
+  /** Corner radius of the expanded card, a theme radius or a number in px, `38` by default */
+  radius?: MantineRadius | number;
   /** Collapse after this many milliseconds. Disabled by default. */
   autoCollapse?: number;
   /** Allow horizontal swipes to dismiss the front activity */
@@ -106,14 +118,17 @@ const defaultProps: Partial<DynamicIslandProps> = {
   minimalLabel: 'Secondary activity',
 };
 const varsResolver = createVarsResolver<DynamicIslandFactory>(
-  (theme, { color, radius, offset, position }) => ({
+  (theme, { color, autoContrast, radius, offset, position }) => ({
     root: {
       // InlineStyles owns these values so media queries can override the base.
       '--di-compact-width': undefined,
       '--di-expanded-width': undefined,
       '--di-size': undefined,
       '--di-color': getThemeColor(color, theme),
-      '--di-radius': rem(radius),
+      '--di-text': getAutoContrastValue(autoContrast, theme)
+        ? getContrastColor({ color, theme, autoContrast: true })
+        : undefined,
+      '--di-radius': getRadius(radius),
       '--di-offset': rem(offset ?? (position === 'inline' ? 0 : 12)),
     },
   })
@@ -143,6 +158,7 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
     expandedWidth,
     size,
     color,
+    autoContrast,
     radius,
     offset,
     className,
@@ -245,161 +261,163 @@ export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
   }
 
   return (
-    <Box
-      {...getStyles('root', { className: scope })}
-      {...others}
-      ref={mergedRef}
-      mod={[{ position, expanded: open, split, idle: !current, reduced }, mod]}
-      onKeyDown={(event) => {
-        onKeyDown?.(event);
-        if (event.defaultPrevented) return;
-        if (event.key === 'Escape' && open) {
-          event.stopPropagation();
-          change(false);
-          toggle.current?.focus();
-        } else if (
-          event.key === 'Delete' &&
-          dismissible &&
-          (event.target === toggle.current || event.target === clip.current)
-        ) {
-          dismiss();
-        }
-      }}
-    >
-      <DynamicIslandMediaVariables
-        selector={`.${scope}`}
-        size={size}
-        compactWidth={compactWidth}
-        expandedWidth={expandedWidth}
-      />
-      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
-        <defs>
-          <filter
-            id={filterId}
-            x="-60%"
-            y="-50%"
-            width="220%"
-            height="200%"
-            colorInterpolationFilters="sRGB"
-          >
-            <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
-            <feColorMatrix
-              in="blur"
-              type="matrix"
-              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"
-            />
-          </filter>
-        </defs>
-      </svg>
+    <DynamicIslandProvider value={{ getStyles }}>
       <Box
-        {...getStyles('shapes')}
-        aria-hidden="true"
-        __vars={{ '--di-filter': `url(#${filterId})` }}
-      >
-        <div {...getStyles('bubble')} />
-        <div {...getStyles('pill')} />
-      </Box>
-      <div
-        {...getStyles('clip')}
-        ref={clip}
-        role={!expandable && current ? 'group' : undefined}
-        aria-label={!expandable ? current?.label : undefined}
-        tabIndex={!expandable && dismissible ? 0 : undefined}
-        onPointerDown={(e) => {
-          swiped.current = false;
-          if (
-            !swipeToDismiss ||
-            !dismissible ||
-            e.button !== 0 ||
-            (e.target !== toggle.current &&
-              e.target !== clip.current &&
-              (e.target as Element).closest(interactive))
+        {...getStyles('root', { className: scope })}
+        {...others}
+        ref={mergedRef}
+        mod={[{ position, expanded: open, split, idle: !current, reduced }, mod]}
+        onKeyDown={(event) => {
+          onKeyDown?.(event);
+          if (event.defaultPrevented) return;
+          if (event.key === 'Escape' && open) {
+            event.stopPropagation();
+            change(false);
+            toggle.current?.focus();
+          } else if (
+            event.key === 'Delete' &&
+            dismissible &&
+            (event.target === toggle.current || event.target === clip.current)
           ) {
-            return;
-          }
-          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-          (e.target as Element).setPointerCapture?.(e.pointerId);
-        }}
-        onPointerCancel={() => {
-          swipe.current = null;
-        }}
-        onPointerUp={(e) => {
-          const start = swipe.current;
-          swipe.current = null;
-          if (!start || start.id !== e.pointerId) return;
-          const dx = Math.abs(e.clientX - start.x);
-          if (dx >= 48 && dx > Math.abs(e.clientY - start.y) * 1.5) {
-            swiped.current = true;
             dismiss();
           }
         }}
-        onClickCapture={(e) => {
-          if (swiped.current && e.detail !== 0) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-          swiped.current = false;
-        }}
       >
+        <DynamicIslandMediaVariables
+          selector={`.${scope}`}
+          size={size}
+          compactWidth={compactWidth}
+          expandedWidth={expandedWidth}
+        />
+        <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+          <defs>
+            <filter
+              id={filterId}
+              x="-60%"
+              y="-50%"
+              width="220%"
+              height="200%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
+              <feColorMatrix
+                in="blur"
+                type="matrix"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"
+              />
+            </filter>
+          </defs>
+        </svg>
+        <Box
+          {...getStyles('shapes')}
+          aria-hidden="true"
+          __vars={{ '--di-filter': `url(#${filterId})` }}
+        >
+          <div {...getStyles('bubble')} />
+          <div {...getStyles('pill')} />
+        </Box>
+        <div
+          {...getStyles('clip')}
+          ref={clip}
+          role={!expandable && current ? 'group' : undefined}
+          aria-label={!expandable ? current?.label : undefined}
+          tabIndex={!expandable && dismissible ? 0 : undefined}
+          onPointerDown={(e) => {
+            swiped.current = false;
+            if (
+              !swipeToDismiss ||
+              !dismissible ||
+              e.button !== 0 ||
+              (e.target !== toggle.current &&
+                e.target !== clip.current &&
+                (e.target as Element).closest(interactive))
+            ) {
+              return;
+            }
+            swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            (e.target as Element).setPointerCapture?.(e.pointerId);
+          }}
+          onPointerCancel={() => {
+            swipe.current = null;
+          }}
+          onPointerUp={(e) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start || start.id !== e.pointerId) return;
+            const dx = Math.abs(e.clientX - start.x);
+            if (dx >= 48 && dx > Math.abs(e.clientY - start.y) * 1.5) {
+              swiped.current = true;
+              dismiss();
+            }
+          }}
+          onClickCapture={(e) => {
+            if (swiped.current && e.detail !== 0) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+            swiped.current = false;
+          }}
+        >
+          <button
+            type="button"
+            {...getStyles('toggle')}
+            ref={toggle}
+            disabled={!expandable}
+            aria-label={current?.label}
+            aria-hidden={!expandable || undefined}
+            aria-expanded={expandable ? open : undefined}
+            aria-controls={expandable ? panelId : undefined}
+            onClick={() => change(!open)}
+          />
+          <div {...getStyles('compact')} ref={motion.compact} aria-hidden="true" inert>
+            <React.Fragment key={id}>{current?.compact}</React.Fragment>
+          </div>
+          {/* The adjacent native toggle provides the keyboard action; controls inside the panel are independent. */}
+          {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+          <div
+            {...getStyles('expanded')}
+            id={panelId}
+            ref={motion.expanded}
+            onFocusCapture={() => {
+              focusedPanel.current = true;
+            }}
+            onBlurCapture={() => {
+              focusedPanel.current = false;
+            }}
+            aria-hidden={!open}
+            inert={!open}
+            onClick={(e) => {
+              if (!e.defaultPrevented && !(e.target as Element).closest(interactive)) {
+                change(false);
+                toggle.current?.focus();
+              }
+            }}
+          >
+            <React.Fragment key={id}>{current?.expanded}</React.Fragment>
+          </div>
+        </div>
         <button
           type="button"
-          {...getStyles('toggle')}
-          ref={toggle}
-          disabled={!expandable}
-          aria-label={current?.label}
-          aria-hidden={!expandable || undefined}
-          aria-expanded={expandable ? open : undefined}
-          aria-controls={expandable ? panelId : undefined}
-          onClick={() => change(!open)}
-        />
-        <div {...getStyles('compact')} ref={motion.compact} aria-hidden="true" inert>
-          <React.Fragment key={id}>{current?.compact}</React.Fragment>
-        </div>
-        {/* The adjacent native toggle provides the keyboard action; controls inside the panel are independent. */}
-        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-        <div
-          {...getStyles('expanded')}
-          id={panelId}
-          ref={motion.expanded}
-          onFocusCapture={() => {
-            focusedPanel.current = true;
-          }}
-          onBlurCapture={() => {
-            focusedPanel.current = false;
-          }}
-          aria-hidden={!open}
-          inert={!open}
-          onClick={(e) => {
-            if (!e.defaultPrevented && !(e.target as Element).closest(interactive)) {
-              change(false);
-              toggle.current?.focus();
+          {...getStyles('minimal')}
+          disabled={!split || (local && !onMinimalClick)}
+          aria-hidden={!split}
+          aria-label={local ? minimalLabel : next?.label}
+          onClick={() => {
+            if (local) onMinimalClick?.();
+            else if (next) {
+              focusPromoted.current = true;
+              queue.promote(next.id);
             }
           }}
         >
-          <React.Fragment key={id}>{current?.expanded}</React.Fragment>
-        </div>
-      </div>
-      <button
-        type="button"
-        {...getStyles('minimal')}
-        disabled={!split || (local && !onMinimalClick)}
-        aria-hidden={!split}
-        aria-label={local ? minimalLabel : next?.label}
-        onClick={() => {
-          if (local) onMinimalClick?.();
-          else if (next) {
-            focusPromoted.current = true;
-            queue.promote(next.id);
-          }
-        }}
-      >
-        {minimal}
-      </button>
-      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
-        {current?.label}
-        {split && `, ${local ? minimalLabel : next?.label}`}
-      </VisuallyHidden>
-    </Box>
+          {minimal}
+        </button>
+        <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+          {current?.label}
+          {split && `, ${local ? minimalLabel : next?.label}`}
+        </VisuallyHidden>
+      </Box>
+    </DynamicIslandProvider>
   );
 });
 DynamicIsland.classes = classes;

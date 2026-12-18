@@ -1,82 +1,220 @@
+import { Table } from '@mantine/core';
 import { InstallScript } from './components/InstallScript/InstallScript';
+import { PropsTable } from './components/PropsTable/PropsTable';
 import * as demos from './demos';
 
-## Live activities
-
-Select an activity and press the pill to see its controls. Add a timer, then press its bubble to bring it to the front. Progress, playback and uploads are simulated locally.
-
-<demos.ActivityGallery />
+export const activityData = {
+  DynamicIslandActivity: {
+    props: {
+      label: {
+        name: 'label',
+        type: { name: 'string' },
+        description:
+          'Accessible name of the activity, announced by a polite live region when it changes. Change it at milestones, not on every tick',
+        required: true,
+        defaultValue: { value: '–' },
+      },
+      compact: {
+        name: 'compact',
+        type: { name: 'React.ReactNode' },
+        description: 'What the pill shows, usually a DynamicIsland.Compact',
+        required: true,
+        defaultValue: { value: '–' },
+      },
+      expanded: {
+        name: 'expanded',
+        type: { name: 'React.ReactNode' },
+        description:
+          'What the card shows when the pill is pressed. Without it the pill does not expand',
+        required: false,
+        defaultValue: { value: '–' },
+      },
+      minimal: {
+        name: 'minimal',
+        type: { name: 'React.ReactNode' },
+        description:
+          'What the bubble shows when this activity is second in the queue. Without it, the first letter of the label',
+        required: false,
+        defaultValue: { value: '–' },
+      },
+    },
+  },
+};
 
 ## Installation
 
 <InstallScript packages="@gfazioli/mantine-dynamic-island" />
 
-Import the styles after Mantine core. To use the `mantine-dynamic-island` cascade layer, replace `styles.css` with `styles.layer.css`.
+After installation import package styles at the root of your application:
 
 ```tsx
-import '@mantine/core/styles.css';
 import '@gfazioli/mantine-dynamic-island/styles.css';
 ```
 
-## Presentations
+You can import styles within a layer `@layer mantine-dynamic-island` by importing `@gfazioli/mantine-dynamic-island/styles.layer.css` file.
 
-Use direct children to describe a single activity. `Compact` is a non-interactive summary, `Expanded` can contain buttons or form fields, and `Minimal` supplies the secondary bubble. Set `minimalLabel` and `onMinimalClick` for an interactive bubble. Pass `activity={null}` to show the idle pill.
+```tsx
+import '@gfazioli/mantine-dynamic-island/styles.layer.css';
+```
+
+## Usage
+
+`DynamicIsland` is a pill for the header of your app that carries whatever is running: an upload, a timer, a track, a build, an agent. Press it and it swells into a card with the details and the controls; press the card, or Escape, and it shrinks back. Its size and corners move on one spring, and the content cross-fades with a blur, so text never reflows mid-morph.
+
+An activity has three presentations, each a child of the island:
+
+- `DynamicIsland.Compact`: the pill, a row of `leading`, a center that truncates when space runs out, and `trailing`. It is a summary, never interactive.
+- `DynamicIsland.Expanded`: the card. It can hold buttons, sliders and fields, which keep their own clicks.
+- `DynamicIsland.Minimal`: the bubble that splits off the side of the pill for a second activity.
 
 <Demo data={demos.configurator} />
 
-## Shared queue
+`color` sets the background of the pill, the card and the bubble, black by default. The text stays white unless you set `autoContrast`, which picks black or white for the background; Mantine's theme-wide `autoContrast` applies too.
 
-Mount a single host without children. The `useDynamicIsland()` hook and the `dynamicIsland` export share its queue. Call the export outside React from client-side event handlers, never during server rendering.
+## Live activities
+
+Four activities on one island, as in an app: pick one and press the pill to see its controls, then add a timer and press its bubble to bring it to the front. The progress, the track and the upload are simulated.
+
+<demos.ActivityGallery />
+
+## The queue
+
+The island can hold a queue instead of children: it shows the first activity as the pill and the second as the bubble, and keeps the rest waiting their turn. A controller drives it from anywhere in the app, like Mantine's `notifications.show`:
+
+- `useDynamicIsland()` returns the controller and its state, `activities` and `expanded`, and re-renders with them.
+- `dynamicIsland` is the same app-wide controller outside React, for an event handler or a store.
+- `createDynamicIsland()` makes an independent one: pass it to the island's `controller` prop and to `useDynamicIsland(controller)`.
 
 ```tsx
-import { DynamicIsland, useDynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { DynamicIsland, dynamicIsland } from '@gfazioli/mantine-dynamic-island';
 
+// Once, in the header
 function Header() {
-  return <DynamicIsland position="top" offset={12} />;
+  return <DynamicIsland />;
 }
 
-function Actions() {
-  const island = useDynamicIsland();
-  function start() {
-    island.show('tests', {
-      label: 'Running tests',
-      compact: <DynamicIsland.Compact leading="CI" trailing="42/118 tests" />,
-      expanded: <button onClick={() => island.dismiss('tests')}>Stop</button>,
-      minimal: 'CI',
-    });
-    island.show('timer', {
-      label: 'Timer', compact: '25 seconds', expanded: 'Break in 25 seconds', minimal: '25',
-    });
-  }
-  return <button onClick={start}>Start activities</button>;
+// Anywhere else
+function startBuild() {
+  dynamicIsland.show('build', {
+    label: 'Running tests',
+    compact: <DynamicIsland.Compact leading="CI" trailing="42/118" />,
+    expanded: <BuildDetails />,
+    minimal: 'CI',
+  });
 }
 ```
 
-`show(id, activity)` appends, or replaces an existing id in place. `update(id, patch)` merges fields without reordering. `dismiss(id)` removes an item. Only the first two entries are visible. The bubble promotes the second entry and disappears while the first is expanded. Use `promote(id)`, `expand()` and `collapse()` to drive these transitions directly.
+This demo has its own controller, so it does not mix with the other islands on the page:
 
-For independent islands, keep a stable controller with `const [controller] = useState(() => createDynamicIsland())`, pass it to the host and call `useDynamicIsland(controller)` from its controls. You can pass an array of initial entries with unique ids to `createDynamicIsland` for server rendering.
+<Demo data={demos.queue} />
+
+An activity is an object with these fields; its `id` is the first argument of `show`:
+
+<PropsTable component="DynamicIslandActivity" query="" data={activityData} />
+
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Method</Table.Th>
+      <Table.Th>What it does</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td>`show(id, activity)`</Table.Td>
+      <Table.Td>Adds the activity at the end of the queue; an id already there is replaced in place</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`update(id, patch)`</Table.Td>
+      <Table.Td>Merges the fields of an activity without moving it; an unknown id is ignored</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`dismiss(id)`</Table.Td>
+      <Table.Td>Removes the activity; the next one moves up</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`promote(id)`</Table.Td>
+      <Table.Td>Brings the activity to the front, as pressing the bubble does</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>`expand()`, `collapse()`</Table.Td>
+      <Table.Td>Open or close the card of the first activity, when it has one</Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
+
+While the card is open the bubble hides, and it comes back when the card closes. With no activity the island stays as a small idle pill; render it only when you need it if you would rather it disappeared.
+
+## Children or a queue
+
+Children describe one activity in JSX, which suits a component that owns its state. Name it with `activity`, the accessible label, or pass `activity={null}` for the idle pill. The bubble of a `Minimal` child calls `onMinimalClick`, announced as `minimalLabel`; without the handler it is only a picture. When the island has neither children nor `activity`, it renders its controller's queue.
 
 ## Controlled state
 
-Control `expanded` with `onExpandedChange`, or use `defaultExpanded` for local JSX. The optional `autoCollapse` delay is in milliseconds. Changes to the progress value do not restart the timer.
+`expanded` and `onExpandedChange` control the card, of children or of a queue alike, and `defaultExpanded` sets where an island with children starts. `autoCollapse` closes the card after a delay in milliseconds; updating the activity does not restart it.
 
 <Demo data={demos.controlled} />
 
-## Placement and sizing
+## Position
 
-The default `inline` position reserves only the compact height and offset. Put the host in an `AppShell.Header` with visible overflow. Use `top` or `bottom` for a fixed viewport anchor. Numeric sizes use Mantine's rem conversion. The expanded card measures its content independently of its animated clipping window.
+`position="inline"`, the default, keeps the island in the flow of its parent: it reserves the height of the pill, and the card opens over the content below. Put it in an `AppShell.Header`, whose overflow must stay visible. `top` and `bottom` fix it to an edge of the viewport, inside the safe area, and the card opens away from that edge. `offset` is the distance from the edge: 0 inline, 12 px fixed.
 
-```tsx
-<DynamicIsland
-  compactWidth={{ base: 176, sm: 232 }}
-  expandedWidth={{ base: '94vw', sm: 372 }}
-  size={{ base: 36, md: 42 }}
-  offset={13}
-/>
-```
+<Demo data={demos.position} />
+
+## Responsive sizes
+
+`size`, the height of the pill and the diameter of the bubble, `compactWidth` and `expandedWidth` take a number in px, any CSS length, or an object of breakpoints. The breakpoints are written as CSS media queries, so they never re-render the island. However wide you make them, the pill and the card never grow beyond the island's own width, and the pill shrinks to leave room for the bubble.
+
+<Demo data={demos.responsive} />
+
+## Dismissing
+
+A horizontal swipe on the pill dismisses the first activity, so does Delete when the pill has the focus. A vertical drag still scrolls the page, and a swipe that starts on a control inside the card is left to the control. With a queue the activity leaves it; with children, `onDismiss` receives the activity's name and you remove it yourself. `swipeToDismiss={false}` turns the swipe off.
 
 ## Accessibility
 
-Enter and Space toggle the focused pill. Tab reaches the expanded controls. Escape closes the card and returns focus to the pill. Delete on the pill or a horizontal swipe dismisses the current queue entry. With declarative JSX, use `onDismiss` to remove it yourself. Swipe dismissal can be disabled with `swipeToDismiss={false}`.
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Key</Table.Th>
+      <Table.Th>On</Table.Th>
+      <Table.Th>What it does</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td>Enter, Space</Table.Td>
+      <Table.Td>The pill</Table.Td>
+      <Table.Td>Expands or collapses the card</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>Tab</Table.Td>
+      <Table.Td>The open card</Table.Td>
+      <Table.Td>Moves through the controls of the card</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>Escape</Table.Td>
+      <Table.Td>Anywhere in the island</Table.Td>
+      <Table.Td>Collapses the card and returns the focus to the pill</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>Delete</Table.Td>
+      <Table.Td>The pill</Table.Td>
+      <Table.Td>Dismisses the first activity</Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
 
-Use a meaningful `activity` or queue `label`: a polite live region announces label changes, not every progress tick. The system reduced-motion preference or `reducedMotion` disables the spring and blur transition.
+The pill is a button named after the activity's label, with `aria-expanded` and `aria-controls` pointing to the card. A closed card is `inert`, so its controls are out of the tab order. A polite live region reads the label of the first activity, and of the second while the bubble shows: change the label when something worth hearing happens, such as "Upload 50%", not on every percent.
+
+## Reduced motion
+
+When the system asks for reduced motion, or with `reducedMotion`, the island jumps to its new size and the content switches without the blur. Nothing else changes: the bubble, the queue and the keyboard work the same.
+
+## Styles API
+
+<Demo data={demos.stylesApi} />
+
+## Server rendering
+
+The island renders on the server with the activities its controller holds, and the spring starts only in the browser. The app-wide `dynamicIsland` is one store per JavaScript module, which on a server is shared by every request: call it from event handlers and effects, never while rendering. To render activities on the server, create a controller per request with them, `createDynamicIsland([{ id: 'build', label: 'Build', compact: 'Building' }])`, and pass it to the island.

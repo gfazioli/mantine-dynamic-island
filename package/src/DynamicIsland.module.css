@@ -1,0 +1,228 @@
+.root {
+  --_size: var(--di-size, 36px);
+  --_compact: var(--di-compact-width, 232px);
+  --_gap: 8px;
+  --_split: var(--di-split, 0);
+  --_shift: calc((var(--_size) + var(--_gap)) * var(--_split));
+  --_width: var(--di-w, var(--_compact));
+  --_height: var(--di-h, var(--_size));
+  --_radius: var(--di-r, calc(var(--_size) / 2));
+  --_reserve: 0px;
+  --_edge: 0px;
+  --_opposite: auto;
+  --_top: var(--di-offset);
+  --_bottom: auto;
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  height: calc(var(--_size) + var(--di-offset));
+  color: white;
+  font-size: var(--mantine-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  isolation: isolate;
+  z-index: 1;
+
+  &[data-idle] {
+    --_compact: 126px;
+  }
+
+  &[data-split] {
+    --_reserve: calc(var(--_size) + var(--_gap));
+  }
+
+  &[data-position='top'],
+  &[data-position='bottom'] {
+    position: fixed;
+    left: 0;
+    z-index: var(--mantine-z-index-overlay);
+  }
+
+  &[data-position='top'] {
+    top: env(safe-area-inset-top, 0px);
+  }
+
+  &[data-position='bottom'] {
+    bottom: env(safe-area-inset-bottom, 0px);
+    --_top: auto;
+    --_bottom: var(--di-offset);
+    --_edge: auto;
+    --_opposite: 0px;
+  }
+}
+
+.shapes,
+.clip,
+.minimal {
+  position: absolute;
+  top: var(--_top);
+  bottom: var(--_bottom);
+  left: 50%;
+}
+
+.shapes,
+.clip {
+  width: var(--_width);
+  height: var(--_height);
+  transform: translateX(calc(-50% - var(--_shift) / 2));
+}
+
+.shapes {
+  filter: var(--di-filter) drop-shadow(0 10px 22px rgb(0 0 0 / 22%));
+
+  @mixin dark {
+    filter: var(--di-filter) drop-shadow(0 0 1px rgb(255 255 255 / 50%))
+      drop-shadow(0 12px 26px rgb(0 0 0 / 60%));
+  }
+}
+
+.pill,
+.bubble {
+  background: var(--di-color, #000);
+}
+
+.pill,
+.clip {
+  border-radius: var(--_radius);
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+}
+
+.bubble,
+.minimal {
+  width: var(--_size);
+  height: var(--_size);
+  border-radius: 50%;
+  transform: scale(calc(0.55 + 0.45 * var(--_split)));
+}
+
+.bubble {
+  position: absolute;
+  top: var(--_edge);
+  bottom: var(--_opposite);
+  right: calc(-1 * var(--_shift));
+}
+
+.clip {
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: pan-y pinch-zoom;
+}
+
+.root[data-idle] .clip {
+  pointer-events: none;
+}
+
+.toggle,
+.minimal {
+  margin: 0;
+  padding: 0;
+  border: none;
+  color: inherit;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    pointer-events: none;
+    cursor: default;
+  }
+}
+
+.toggle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.clip:focus-visible,
+.clip:has(.toggle:focus-visible),
+.minimal:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 3px;
+}
+
+.minimal {
+  left: calc(50% + (var(--_width) + var(--_shift)) / 2 - var(--_size));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  opacity: clamp(0, calc(var(--_split) * 2 - 0.9), 1);
+
+  &:not(:disabled) {
+    pointer-events: auto;
+  }
+}
+
+.compact,
+.expanded {
+  position: absolute;
+  box-sizing: border-box;
+  top: var(--_edge);
+  bottom: var(--_opposite);
+  left: 50%;
+  pointer-events: none;
+  transform: translateX(-50%) scale(0.9);
+  transform-origin: 50% calc(var(--_size) / 2);
+  opacity: 0;
+  filter: blur(7px);
+  transition:
+    opacity 220ms ease,
+    filter 280ms ease,
+    transform 340ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.compact {
+  width: min(var(--_compact), 100cqi - var(--_reserve));
+  height: var(--_size);
+  padding-inline: 9px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 13px;
+
+  & > div {
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+}
+
+.expanded {
+  width: min(var(--di-expanded-width, 372px), 100cqi);
+  min-height: var(--_size);
+  max-height: calc(100dvh - 2 * var(--di-offset));
+  overflow: auto;
+  padding: 18px 20px;
+  border-radius: var(--di-radius, 38px);
+  cursor: pointer;
+}
+
+.root:not([data-expanded]) .compact,
+.root[data-expanded] .expanded {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateX(-50%) scale(1);
+  transition-delay: 60ms;
+}
+
+.root[data-expanded] .expanded {
+  pointer-events: auto;
+}
+
+.root[data-reduced] .compact,
+.root[data-reduced] .expanded {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact,
+  .expanded {
+    transition: none;
+  }
+}

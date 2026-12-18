@@ -1,0 +1,83 @@
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 400px;
+  container-type: inline-size;
+  border: 1px solid var(--mantine-color-default-border);
+  border-radius: var(--mantine-radius-lg);
+  isolation: isolate;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+@container (max-width: 380px) {
+  .backdrop > div:first-child > div {
+    visibility: hidden;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  padding: 20px;
+  opacity: 0.65;
+}
+
+.cover {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 30% 25%, #a5d8ff, transparent 55%),
+    linear-gradient(160deg, #1c7ed6, #0b2a6f);
+}
+
+.wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 20px;
+
+  i {
+    width: 3px;
+    height: 70%;
+    border-radius: 3px;
+    background: #74c0fc;
+  }
+
+  i:nth-child(even) {
+    height: 40%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-playing] i {
+      animation: beat 850ms ease-in-out infinite alternate;
+    }
+
+    i:nth-child(2n) {
+      animation-delay: -400ms;
+    }
+
+    i:nth-child(3n) {
+      animation-delay: -650ms;
+    }
+  }
+}
+
+@keyframes beat {
+  from {
+    transform: scaleY(0.25);
+  }
+
+  to {
+    transform: scaleY(1.35);
+  }
+}

@@ -1,83 +1,82 @@
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
+## Live activities
+
+Select an activity and press the pill to see its controls. Add a timer, then press its bubble to bring it to the front. Progress, playback and uploads are simulated locally.
+
+<demos.ActivityGallery />
+
 ## Installation
 
-<InstallScript packages="@gfazioli/mantine-led" />
+<InstallScript packages="@gfazioli/mantine-dynamic-island" />
 
-After installation import package styles at the root of your application:
-
-```tsx
-import '@gfazioli/mantine-led/styles.css';
-```
-
-You can import styles within a layer `@layer mantine-led` by importing `@gfazioli/mantine-led/styles.layer.css` file.
+Import the styles after Mantine core. To use the `mantine-dynamic-island` cascade layer, replace `styles.css` with `styles.layer.css`.
 
 ```tsx
-import '@gfazioli/mantine-led/styles.layer.css';
+import '@mantine/core/styles.css';
+import '@gfazioli/mantine-dynamic-island/styles.css';
 ```
 
-## Usage
+## Presentations
 
-Explore all available props and see the component in action:
+Use direct children to describe a single activity. `Compact` is a non-interactive summary, `Expanded` can contain buttons or form fields, and `Minimal` supplies the secondary bubble. Set `minimalLabel` and `onMinimalClick` for an interactive bubble. Pass `activity={null}` to show the idle pill.
 
 <Demo data={demos.configurator} />
 
-{/* Once the component's Mantine Extensions Tutorial is public on YouTube, it goes here, after
-Usage: import { Tutorial } from './components/Tutorial/Tutorial', then a "## Video tutorial"
-heading and <Tutorial n id title summary version seconds published />, its values copied from the
-hub's components/tutorials/tutorials.ts. The README gets a "## Video tutorial" section too. */}
+## Shared queue
 
-## Controlled
+Mount a single host without children. The `useDynamicIsland()` hook and the `dynamicIsland` export share its queue. Call the export outside React from client-side event handlers, never during server rendering.
 
-The Led component is fully controlled through the `value` prop. Here's an example of controlling the LED state:
+```tsx
+import { DynamicIsland, useDynamicIsland } from '@gfazioli/mantine-dynamic-island';
+
+function Header() {
+  return <DynamicIsland position="top" offset={12} />;
+}
+
+function Actions() {
+  const island = useDynamicIsland();
+  function start() {
+    island.show('tests', {
+      label: 'Running tests',
+      compact: <DynamicIsland.Compact leading="CI" trailing="42/118 tests" />,
+      expanded: <button onClick={() => island.dismiss('tests')}>Stop</button>,
+      minimal: 'CI',
+    });
+    island.show('timer', {
+      label: 'Timer', compact: '25 seconds', expanded: 'Break in 25 seconds', minimal: '25',
+    });
+  }
+  return <button onClick={start}>Start activities</button>;
+}
+```
+
+`show(id, activity)` appends, or replaces an existing id in place. `update(id, patch)` merges fields without reordering. `dismiss(id)` removes an item. Only the first two entries are visible. The bubble promotes the second entry and disappears while the first is expanded. Use `promote(id)`, `expand()` and `collapse()` to drive these transitions directly.
+
+For independent islands, keep a stable controller with `const [controller] = useState(() => createDynamicIsland())`, pass it to the host and call `useDynamicIsland(controller)` from its controls. You can pass an array of initial entries with unique ids to `createDynamicIsland` for server rendering.
+
+## Controlled state
+
+Control `expanded` with `onExpandedChange`, or use `defaultExpanded` for local JSX. The optional `autoCollapse` delay is in milliseconds. Changes to the progress value do not restart the timer.
 
 <Demo data={demos.controlled} />
 
-## Colors
+## Placement and sizing
 
-The Led component supports all Mantine theme colors. Use the `color` prop to set the LED color:
+The default `inline` position reserves only the compact height and offset. Put the host in an `AppShell.Header` with visible overflow. Use `top` or `bottom` for a fixed viewport anchor. Numeric sizes use Mantine's rem conversion. The expanded card measures its content independently of its animated clipping window.
 
-<Demo data={demos.colors} />
+```tsx
+<DynamicIsland
+  compactWidth={{ base: 176, sm: 232 }}
+  expandedWidth={{ base: '94vw', sm: 372 }}
+  size={{ base: 36, md: 42 }}
+  offset={13}
+/>
+```
 
-## Animations
+## Accessibility
 
-Add visual feedback with built-in animations. The component supports multiple animation types:
+Enter and Space toggle the focused pill. Tab reaches the expanded controls. Escape closes the card and returns focus to the pill. Delete on the pill or a horizontal swipe dismisses the current queue entry. With declarative JSX, use `onDismiss` to remove it yourself. Swipe dismissal can be disabled with `swipeToDismiss={false}`.
 
-- **pulse**: Smooth pulsing effect (default)
-- **flash**: Quick flashing
-- **breathe**: Slow breathing effect
-- **blink**: Regular blinking
-- **glow**: Glowing effect with increased intensity
-
-<Demo data={demos.animations} />
-
-## Labels
-
-Add descriptive labels to your LED indicators with full customization support:
-
-<Demo data={demos.labels} />
-
-The `label` prop accepts any React node, allowing you to use custom components like badges, icons, or formatted text. Use `labelPosition` to control whether the label appears on the left or right side of the LED.
-
-## Styles API
-
-`Led` supports [Styles API](https://mantine.dev/styles/styles-api/), you can add styles to any inner element of the component with `classNames` prop. Follow [Styles API](https://mantine.dev/styles/styles-api/) documentation to learn more.
-
-You can customize the appearance of the `Led` component using the Styles API. This allows you to modify styles for various parts of the component, such as the root, led, and label.
-
-<Demo data={demos.stylesApi} />
-
-## Use Cases
-
-### System Status Panel
-
-Monitor multiple system components with organized LED indicators:
-
-<Demo data={demos.statusPanel} />
-
-### DEFCON Alert System
-
-A fun example showing how to build a DEFCON (Defense Readiness Condition) alert system with animated LEDs:
-
-<Demo data={demos.defcon} />
+Use a meaningful `activity` or queue `label`: a polite live region announces label changes, not every progress tick. The system reduced-motion preference or `reducedMotion` disables the spring and blur transition.

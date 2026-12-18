@@ -1,10 +1,6 @@
-# CLAUDE.md
+# Dynamic Island
 
-## Project
-
-`@gfazioli/mantine-led` — This is the **GitHub template** used to bootstrap every Mantine Extensions component library. It contains a working LED component as a reference implementation. Every component repo in the ecosystem (the table in the workspace's `CLAUDE.md`) is cloned from this template and shares its structure, build pipeline, and tooling.
-
-Changes to shared files here (Shell, Footer, scripts, configs) must be propagated manually to all component repos.
+A standalone Mantine extension based on mantine-base-component. The controller and spring in `package/src` are React-only.
 
 ## Commands
 
@@ -33,16 +29,6 @@ Changes to shared files here (Shell, Footer, scripts, configs) must be propagate
 
 Yarn workspaces monorepo with two workspaces: `package/` (npm package) and `docs/` (Next.js 16 documentation site).
 
-### Package Source (`package/src/`)
-
-The LED component is the canonical reference implementation:
-
-- `Led.tsx` — Main component using `polymorphicFactory()` with Mantine's Styles API
-- `Led.module.css` — CSS module with custom properties and data-attribute selectors
-- `Led.test.tsx` — Jest tests using `@mantine-tests/core` render helper
-- `Led.story.tsx` — Storybook stories
-- `index.ts` — Public exports (component + types)
-
 ### Build Pipeline
 
 Rollup bundles to dual ESM (`dist/esm/`) and CJS (`dist/cjs/`) with `'use client'` banner. CSS modules are hashed with `hash-css-selector` (prefix `me`). TypeScript declarations via `rollup-plugin-dts`. CSS is split into `styles.css` and `styles.layer.css` (layered version).
@@ -58,39 +44,9 @@ Rollup bundles to dual ESM (`dist/esm/`) and CJS (`dist/cjs/`) with `'use client
 
 The `next.config.mjs` dynamically sets `basePath` from the repository field in `package/package.json`.
 
-## Component Details
-
-### Component Authoring Pattern
-
-Every component follows Mantine's Styles API pattern. Use the LED component (`package/src/Led.tsx`) as the canonical reference:
-
-1. **Factory type** — Define a `PolymorphicFactory` type specifying props, default element, stylesNames, variants, and CSS variables.
-2. **Props interface** — Extend `BoxProps` + your base props + `StylesApiProps<YourFactory>`.
-3. **Default props** — Declare a `defaultProps` partial object.
-4. **CSS Variables resolver** — Use `createVarsResolver<YourFactory>()` to map props to CSS custom properties.
-5. **Component body** — Use `polymorphicFactory()` with `useProps()` and `useStyles()` hooks. Render via Mantine's `Box` with `getStyles('partName')` and `mod` for data attributes.
-6. **Attach classes** — Set `Component.classes = classes` and `Component.displayName`.
-
-### CSS Modules (`Component.module.css`)
-
-- Use CSS custom properties (`--component-*`) for all dynamic values
-- Define sizes via `--component-size-{xs,sm,md,lg,xl}`
-- Use `[data-attribute]` selectors for state/variant styling
-- Animations go in `@keyframes` within the module
-
-### Exports pattern (`package/src/index.ts`)
-
-Export the component and its public types (base props, CSS variables type, factory type). Do not export internal types.
-
 ## Testing
 
 Jest with `jsdom` environment, `esbuild-jest` transform, CSS mocked via `identity-obj-proxy`. Component tests use `@mantine-tests/core` render helper (not directly `@testing-library/react`).
 
 Standard test coverage: renders without crashing, forwards ref, data attributes for props/variants/states.
 
-## Ecosystem
-
-This repo is the **template** for the Mantine Extensions ecosystem. See the workspace (the parent directory) for:
-- Development checklist and cross-cutting patterns (compound components, responsive CSS, GitHub sync): the workspace's `.claude/rules/component-development.md`, which loads with this repo's files
-- Update packages workflow: the workspace's `fleet-maintenance` skill
-- Release process: the workspace's `/release` command

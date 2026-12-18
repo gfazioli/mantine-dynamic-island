@@ -1,2 +1,4 @@
-export { Led } from './Led';
-export type { LedBaseProps, LedCssVariables, LedFactory } from './Led';
+export * from './DynamicIsland';
+export * from './DynamicIslandParts';
+export type { DynamicIslandDimensions } from './DynamicIslandMediaVariables';
+export * from './use-dynamic-island';

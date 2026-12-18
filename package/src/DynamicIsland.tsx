@@ -1,0 +1,409 @@
+import {
+  Box,
+  BoxProps,
+  createVarsResolver,
+  ElementProps,
+  Factory,
+  factory,
+  getThemeColor,
+  MantineColor,
+  rem,
+  StylesApiProps,
+  useProps,
+  useRandomClassName,
+  useStyles,
+  VisuallyHidden,
+} from '@mantine/core';
+import { useMergedRef, useReducedMotion } from '@mantine/hooks';
+import React, { Children, isValidElement, useEffect, useId, useRef, useState } from 'react';
+import {
+  DynamicIslandDimensions,
+  DynamicIslandMediaVariables,
+} from './DynamicIslandMediaVariables';
+import {
+  DynamicIslandCompact,
+  DynamicIslandExpanded,
+  DynamicIslandMinimal,
+} from './DynamicIslandParts';
+import { DynamicIslandController, useDynamicIsland } from './use-dynamic-island';
+import { useIslandMotion } from './use-island-motion';
+import classes from './DynamicIsland.module.css';
+
+export type DynamicIslandStylesNames =
+  | 'root'
+  | 'shapes'
+  | 'pill'
+  | 'bubble'
+  | 'clip'
+  | 'toggle'
+  | 'compact'
+  | 'expanded'
+  | 'minimal';
+export type DynamicIslandCssVariables = {
+  root:
+    | '--di-color'
+    | '--di-radius'
+    | '--di-size'
+    | '--di-compact-width'
+    | '--di-expanded-width'
+    | '--di-offset';
+};
+
+export interface DynamicIslandProps
+  extends
+    BoxProps,
+    DynamicIslandDimensions,
+    StylesApiProps<DynamicIslandFactory>,
+    ElementProps<'div', 'color' | 'onChange'> {
+  /** Shared queue. Omit the children to render its first two activities. */
+  controller?: DynamicIslandController;
+  /** Label and identity for a declarative activity. Pass null for the idle pill. */
+  activity?: string | null;
+  /** Controlled disclosure state */
+  expanded?: boolean;
+  /** Initial disclosure state for declarative activities */
+  defaultExpanded?: boolean;
+  /** Called when the user requests a change to the disclosure state */
+  onExpandedChange?: (expanded: boolean) => void;
+  /** Called when a horizontal swipe dismisses the front activity */
+  onDismiss?: (id: string) => void;
+  /** Label of a declarative secondary bubble */
+  minimalLabel?: string;
+  /** Action of a declarative secondary bubble */
+  onMinimalClick?: () => void;
+  /** Anchor to the parent or fix to a viewport edge */
+  position?: 'inline' | 'top' | 'bottom';
+  /** Distance from the anchor edge */
+  offset?: number | string;
+  /** Background of both shapes */
+  color?: MantineColor;
+  /** Expanded corner radius in pixels */
+  radius?: number;
+  /** Collapse after this many milliseconds. Disabled by default. */
+  autoCollapse?: number;
+  /** Allow horizontal swipes to dismiss the front activity */
+  swipeToDismiss?: boolean;
+  /** Disable spring and blur transitions, in addition to the OS preference */
+  reducedMotion?: boolean;
+}
+
+export type DynamicIslandFactory = Factory<{
+  props: DynamicIslandProps;
+  ref: HTMLDivElement;
+  stylesNames: DynamicIslandStylesNames;
+  vars: DynamicIslandCssVariables;
+  staticComponents: {
+    Compact: typeof DynamicIslandCompact;
+    Expanded: typeof DynamicIslandExpanded;
+    Minimal: typeof DynamicIslandMinimal;
+  };
+}>;
+const defaultProps: Partial<DynamicIslandProps> = {
+  color: '#000',
+  radius: 38,
+  position: 'inline',
+  swipeToDismiss: true,
+  minimalLabel: 'Secondary activity',
+};
+const varsResolver = createVarsResolver<DynamicIslandFactory>(
+  (theme, { color, radius, offset, position }) => ({
+    root: {
+      // InlineStyles owns these values so media queries can override the base.
+      '--di-compact-width': undefined,
+      '--di-expanded-width': undefined,
+      '--di-size': undefined,
+      '--di-color': getThemeColor(color, theme),
+      '--di-radius': rem(radius),
+      '--di-offset': rem(offset ?? (position === 'inline' ? 0 : 12)),
+    },
+  })
+);
+
+const interactive =
+  'button, input, a, select, textarea, [contenteditable], [role="button"], [role="slider"], [tabindex]';
+
+export const DynamicIsland = factory<DynamicIslandFactory>((input) => {
+  const props = useProps('DynamicIsland', defaultProps, input);
+  const {
+    ref,
+    children,
+    controller,
+    activity,
+    expanded,
+    defaultExpanded,
+    onExpandedChange,
+    onDismiss,
+    minimalLabel,
+    onMinimalClick,
+    autoCollapse,
+    swipeToDismiss,
+    reducedMotion,
+    position,
+    compactWidth,
+    expandedWidth,
+    size,
+    color,
+    radius,
+    offset,
+    className,
+    classNames,
+    style,
+    styles,
+    unstyled,
+    vars,
+    mod,
+    onKeyDown,
+    ...others
+  } = props;
+  const getStyles = useStyles<DynamicIslandFactory>({
+    name: 'DynamicIsland',
+    props,
+    classes,
+    className,
+    classNames,
+    style,
+    styles,
+    unstyled,
+    vars,
+    varsResolver,
+  });
+  const scope = useRandomClassName();
+  const uid = useId().replace(/:/g, '');
+  const filterId = `di-goo-${uid}`;
+  const panelId = `di-panel-${uid}`;
+  const queue = useDynamicIsland(controller);
+  const local = children !== undefined || activity !== undefined;
+  const parts = Children.toArray(children);
+  const part = (type: React.ElementType) =>
+    parts.find((child) => isValidElement(child) && child.type === type);
+  const current = local
+    ? activity === null
+      ? undefined
+      : {
+          id: activity ?? 'Activity',
+          label: activity ?? 'Activity',
+          compact: part(DynamicIslandCompact),
+          expanded: part(DynamicIslandExpanded),
+        }
+    : queue.activities[0];
+  const next = queue.activities[1];
+  const minimal = local ? part(DynamicIslandMinimal) : (next?.minimal ?? next?.label.slice(0, 1));
+  const [uncontrolled, setUncontrolled] = useState(defaultExpanded ?? false);
+  const expandable = current?.expanded != null;
+  const open = expandable && (expanded ?? (local ? uncontrolled : queue.expanded));
+  const split = !!current && !open && minimal != null;
+  const prefersReduced = useReducedMotion();
+  const reduced = !!(reducedMotion || prefersReduced);
+  const motion = useIslandMotion(open, split, reduced, radius);
+  const mergedRef = useMergedRef(ref, motion.root);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const clip = useRef<HTMLDivElement>(null);
+  const dismissible = !!current && (!local || !!onDismiss);
+  const swipe = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const id = current?.id;
+
+  function change(value: boolean) {
+    if (expanded === undefined) {
+      if (local) setUncontrolled(value);
+      else if (value) queue.expand();
+      else queue.collapse();
+    }
+    onExpandedChange?.(value);
+  }
+
+  const focusPromoted = useRef(false);
+  useEffect(() => {
+    if (focusPromoted.current) {
+      (expandable ? toggle.current : clip.current)?.focus();
+      focusPromoted.current = false;
+    }
+  }, [id, expandable]);
+
+  const focusedPanel = useRef(false);
+  useEffect(() => {
+    if (!open && focusedPanel.current) {
+      toggle.current?.focus();
+      focusedPanel.current = false;
+    }
+  }, [open]);
+  const collapse = useRef(() => change(false));
+  useEffect(() => {
+    collapse.current = () => change(false);
+  });
+  useEffect(() => {
+    if (!open || !autoCollapse || autoCollapse <= 0) return undefined;
+    const timeout = setTimeout(() => collapse.current(), autoCollapse);
+    return () => clearTimeout(timeout);
+  }, [open, autoCollapse, id]);
+
+  function dismiss() {
+    if (id == null) return;
+    if (open) change(false);
+    if (!local) queue.dismiss(id);
+    onDismiss?.(id);
+  }
+
+  return (
+    <Box
+      {...getStyles('root', { className: scope })}
+      {...others}
+      ref={mergedRef}
+      mod={[{ position, expanded: open, split, idle: !current, reduced }, mod]}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented) return;
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          change(false);
+          toggle.current?.focus();
+        } else if (
+          event.key === 'Delete' &&
+          dismissible &&
+          (event.target === toggle.current || event.target === clip.current)
+        ) {
+          dismiss();
+        }
+      }}
+    >
+      <DynamicIslandMediaVariables
+        selector={`.${scope}`}
+        size={size}
+        compactWidth={compactWidth}
+        expandedWidth={expandedWidth}
+      />
+      <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
+        <defs>
+          <filter
+            id={filterId}
+            x="-60%"
+            y="-50%"
+            width="220%"
+            height="200%"
+            colorInterpolationFilters="sRGB"
+          >
+            <feGaussianBlur in="SourceGraphic" stdDeviation="5" result="blur" />
+            <feColorMatrix
+              in="blur"
+              type="matrix"
+              values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"
+            />
+          </filter>
+        </defs>
+      </svg>
+      <Box
+        {...getStyles('shapes')}
+        aria-hidden="true"
+        __vars={{ '--di-filter': `url(#${filterId})` }}
+      >
+        <div {...getStyles('bubble')} />
+        <div {...getStyles('pill')} />
+      </Box>
+      <div
+        {...getStyles('clip')}
+        ref={clip}
+        role={!expandable && current ? 'group' : undefined}
+        aria-label={!expandable ? current?.label : undefined}
+        tabIndex={!expandable && dismissible ? 0 : undefined}
+        onPointerDown={(e) => {
+          swiped.current = false;
+          if (
+            !swipeToDismiss ||
+            !dismissible ||
+            e.button !== 0 ||
+            (e.target !== toggle.current &&
+              e.target !== clip.current &&
+              (e.target as Element).closest(interactive))
+          ) {
+            return;
+          }
+          swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+          (e.target as Element).setPointerCapture?.(e.pointerId);
+        }}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
+        onPointerUp={(e) => {
+          const start = swipe.current;
+          swipe.current = null;
+          if (!start || start.id !== e.pointerId) return;
+          const dx = Math.abs(e.clientX - start.x);
+          if (dx >= 48 && dx > Math.abs(e.clientY - start.y) * 1.5) {
+            swiped.current = true;
+            dismiss();
+          }
+        }}
+        onClickCapture={(e) => {
+          if (swiped.current && e.detail !== 0) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          swiped.current = false;
+        }}
+      >
+        <button
+          type="button"
+          {...getStyles('toggle')}
+          ref={toggle}
+          disabled={!expandable}
+          aria-label={current?.label}
+          aria-hidden={!expandable || undefined}
+          aria-expanded={expandable ? open : undefined}
+          aria-controls={expandable ? panelId : undefined}
+          onClick={() => change(!open)}
+        />
+        <div {...getStyles('compact')} ref={motion.compact} aria-hidden="true" inert>
+          <React.Fragment key={id}>{current?.compact}</React.Fragment>
+        </div>
+        {/* The adjacent native toggle provides the keyboard action; controls inside the panel are independent. */}
+        {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+        <div
+          {...getStyles('expanded')}
+          id={panelId}
+          ref={motion.expanded}
+          onFocusCapture={() => {
+            focusedPanel.current = true;
+          }}
+          onBlurCapture={() => {
+            focusedPanel.current = false;
+          }}
+          aria-hidden={!open}
+          inert={!open}
+          onClick={(e) => {
+            if (!e.defaultPrevented && !(e.target as Element).closest(interactive)) {
+              change(false);
+              toggle.current?.focus();
+            }
+          }}
+        >
+          <React.Fragment key={id}>{current?.expanded}</React.Fragment>
+        </div>
+      </div>
+      <button
+        type="button"
+        {...getStyles('minimal')}
+        disabled={!split || (local && !onMinimalClick)}
+        aria-hidden={!split}
+        aria-label={local ? minimalLabel : next?.label}
+        onClick={() => {
+          if (local) onMinimalClick?.();
+          else if (next) {
+            focusPromoted.current = true;
+            queue.promote(next.id);
+          }
+        }}
+      >
+        {minimal}
+      </button>
+      <VisuallyHidden role="status" aria-live="polite" aria-atomic="true">
+        {current?.label}
+        {split && `, ${local ? minimalLabel : next?.label}`}
+      </VisuallyHidden>
+    </Box>
+  );
+});
+DynamicIsland.classes = classes;
+DynamicIsland.displayName = 'DynamicIsland';
+DynamicIsland.Compact = DynamicIslandCompact;
+DynamicIsland.Expanded = DynamicIslandExpanded;
+DynamicIsland.Minimal = DynamicIslandMinimal;

@@ -9,6 +9,8 @@ export const DynamicIslandStylesApi: StylesApiData<DynamicIslandFactory> = {
     bubble: 'Background of the secondary bubble',
     clip: 'Window that animates between the compact and the expanded size',
     toggle: 'Invisible button over the pill that expands and collapses it',
+    content:
+      'Layer as wide as the island that centres both presentations; percentage widths resolve against it',
     compact: 'Container of the compact presentation',
     summary: 'DynamicIsland.Compact root, a row of leading, body and trailing',
     leading: 'Leading slot of DynamicIsland.Compact',

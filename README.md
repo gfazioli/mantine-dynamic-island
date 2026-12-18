@@ -34,7 +34,7 @@ It requires **Mantine 9.x** and **React 19**.
 - 🗂️ **A queue with a controller**: `show`, `update`, `dismiss`, `promote`, `expand` and `collapse` from any component with `useDynamicIsland`, or outside React with `dynamicIsland`; `createDynamicIsland` for independent islands
 - 📍 **Inline or fixed**: in the flow of an `AppShell.Header`, or fixed to the top or bottom of the viewport inside the safe area
 - 📐 **Responsive sizes**: `size`, `compactWidth` and `expandedWidth` take breakpoint objects, written as CSS media queries with no re-render
-- 👆 **Swipe to dismiss**, Delete on the keyboard, and `autoCollapse` after a delay that updates do not restart
+- 👆 **Swipe to dismiss**, Delete or Backspace on the keyboard, and `autoCollapse` after a delay that updates do not restart
 - ♿ **Accessible**: a real button with `aria-expanded`, Escape to collapse and return the focus, an inert closed card, a polite live region for the labels
 - 🐢 **Reduced motion**: the system preference or `reducedMotion` jumps to the new size, with no blur
 - 🎨 **Styles API**, `autoContrast` and **TypeScript** support, like every Mantine component

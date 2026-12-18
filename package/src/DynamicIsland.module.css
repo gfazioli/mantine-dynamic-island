@@ -16,7 +16,7 @@
   position: relative;
   width: 100%;
   height: calc(var(--_size) + var(--di-offset));
-  color: white;
+  color: var(--di-text, var(--mantine-color-white));
   font-size: var(--mantine-font-size-sm);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -185,12 +185,28 @@
   white-space: nowrap;
   overflow: hidden;
   font-size: 13px;
+}
 
-  & > div {
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.leading,
+.trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .expanded {

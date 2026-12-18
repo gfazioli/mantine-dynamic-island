@@ -3,7 +3,13 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 const useLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 // Measure the final layouts, never the moving clip. Retarget without restarting velocity.
-export function useIslandMotion(open: boolean, split: boolean, reduced: boolean, corner?: number) {
+// `corner` only re-measures when the radius prop changes: the computed style already resolves it.
+export function useIslandMotion(
+  open: boolean,
+  split: boolean,
+  reduced: boolean,
+  corner?: number | string
+) {
   const root = useRef<HTMLDivElement>(null);
   const compact = useRef<HTMLDivElement>(null);
   const expanded = useRef<HTMLDivElement>(null);
@@ -56,12 +62,7 @@ export function useIslandMotion(open: boolean, split: boolean, reduced: boolean,
       const radius = open
         ? parseFloat(getComputedStyle(large).borderTopLeftRadius)
         : small.offsetHeight / 2;
-      target = [
-        view.offsetWidth,
-        view.offsetHeight,
-        radius || (open ? (corner ?? 0) : 0),
-        Number(split),
-      ];
+      target = [view.offsetWidth, view.offsetHeight, radius || 0, Number(split)];
       if (reduced || !motion.current || !motion.current.value[0]) {
         motion.current = { value: [...target], velocity: [0, 0, 0, 0] };
         paint(target);

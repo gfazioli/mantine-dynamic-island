@@ -1,0 +1,549 @@
+# @gfazioli/mantine-dynamic-island
+
+> A pill for the header of a Mantine app, inspired by Dynamic Island: it carries whatever is running (an upload, a timer, a track, an agent), swells into a card of controls and splits off a second activity as a bubble.
+
+- Version: 1.0.1
+- Install: `npm install @gfazioli/mantine-dynamic-island`
+- Import: `import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-dynamic-island/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^18.x || ^19.x, react-dom ^18.x || ^19.x
+- Documentation: https://gfazioli.github.io/mantine-dynamic-island/
+- Source: https://github.com/gfazioli/mantine-dynamic-island
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-dynamic-island
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-dynamic-island/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-dynamic-island` by importing `@gfazioli/mantine-dynamic-island/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-dynamic-island/styles.layer.css';
+```
+
+## Usage
+
+`DynamicIsland` is a pill for the header of your app that carries whatever is running: an upload, a timer, a track, a build, an agent. Press it and it swells into a card with the details and the controls; press the card, or Escape, and it shrinks back. Its size and corners move on one spring, and the content cross-fades with a blur, so text never reflows mid-morph.
+
+An activity has three presentations, each a child of the island:
+
+- `DynamicIsland.Compact`: the pill, a row of `leading`, a center that truncates when space runs out, and `trailing`. It is a summary, never interactive.
+- `DynamicIsland.Expanded`: the card. It can hold buttons, switches, sliders, fields, selects and menus, which keep their own clicks, their dropdowns included.
+- `DynamicIsland.Minimal`: the bubble that splits off the side of the pill for a second activity.
+
+```tsx
+import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { Button, Group, Loader, Progress, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <DynamicIsland activity="Running tests">
+      <DynamicIsland.Compact
+        leading={<Loader size={16} color="green.4" />}
+        trailing={<Text fz="xs" fw={700} c="green.4">42/118</Text>}
+      >
+        refactor/auth
+      </DynamicIsland.Compact>
+      <DynamicIsland.Expanded>
+        <Group justify="space-between" wrap="nowrap">
+          <div>
+            <Text fw={700}>Running tests</Text>
+            <Text fz="xs" opacity={0.7}>refactor/auth · 42 of 118</Text>
+          </div>
+          <Button size="compact-xs" color="red" variant="light" radius="xl">
+            Stop
+          </Button>
+        </Group>
+        <Progress value={36} color="green.4" size={5} mt="md" />
+      </DynamicIsland.Expanded>
+      <DynamicIsland.Minimal>CI</DynamicIsland.Minimal>
+    </DynamicIsland>
+  );
+}
+```
+
+`color` sets the background of the pill, the card and the bubble, black by default. The text stays white unless you set `autoContrast`, which picks black or white for the background; Mantine's theme-wide `autoContrast` applies too.
+
+## Video tutorial
+
+[Add a live activity pill to your header](https://www.youtube.com/watch?v=AOCLR3Cb9z8): Install Dynamic Island, put DynamicIsland in your header, show an activity from anywhere with dynamicIsland.show, update and dismiss it by its id, give it an expanded view, queue a second activity and see what Enter, Escape, Delete and reduced motion do.
+
+## Live activities
+
+Four activities on one island, as in an app: pick one and press the pill to see its controls, then add a timer and press its bubble to bring it to the front. The progress, the track and the upload are simulated.
+
+## The queue
+
+The island can hold a queue instead of children: it shows the first activity as the pill and the second as the bubble, and keeps the rest waiting their turn. A controller drives it from anywhere in the app, like Mantine's `notifications.show`:
+
+- `useDynamicIsland()` returns the controller and its state, `activities` and `expanded`, and re-renders with them.
+- `dynamicIsland` is the same app-wide controller outside React, for an event handler or a store.
+- `createDynamicIsland()` makes an independent one: pass it to the island's `controller` prop and to `useDynamicIsland(controller)`.
+
+```tsx
+import { DynamicIsland, dynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { BuildDetails } from './BuildDetails';
+
+// Once, in the header
+function Header() {
+  return <DynamicIsland />;
+}
+
+// Anywhere else
+function startBuild() {
+  dynamicIsland.show('build', {
+    label: 'Running tests',
+    compact: <DynamicIsland.Compact leading="CI" trailing="42/118" />,
+    expanded: <BuildDetails />,
+    minimal: 'CI',
+  });
+}
+```
+
+This demo has its own controller, so it does not mix with the other islands on the page:
+
+```tsx
+import {
+  createDynamicIsland,
+  DynamicIsland,
+  useDynamicIsland,
+} from '@gfazioli/mantine-dynamic-island';
+import { Button, Group, Progress, Stack, Text } from '@mantine/core';
+import { useState } from 'react';
+
+function upload(percent: number) {
+  return {
+    label: `Upload ${percent}%`,
+    compact: (
+      <DynamicIsland.Compact leading="↑" trailing={<b>{percent}%</b>}>
+        Uploading
+      </DynamicIsland.Compact>
+    ),
+    expanded: (
+      <>
+        <Text fw={700}>Uploading design-tokens.zip</Text>
+        <Text fz="xs" opacity={0.7}>48 MB · {percent}%</Text>
+        <Progress value={percent} color="blue.4" size={5} mt="md" />
+      </>
+    ),
+    minimal: `${percent}%`,
+  };
+}
+
+const timer = {
+  label: 'Timer',
+  compact: <DynamicIsland.Compact leading="⏱" trailing={<b>25:00</b>} />,
+  expanded: <Text fw={700}>Focus session, 25 minutes</Text>,
+  minimal: '25',
+};
+
+function Demo() {
+  // One controller per island; omit it to share the app-wide one
+  const [controller] = useState(() => createDynamicIsland());
+  const island = useDynamicIsland(controller);
+  const [percent, setPercent] = useState(0);
+  const uploading = island.activities.some((item) => item.id === 'upload');
+
+  return (
+    <Stack align="center" gap="xl">
+      <DynamicIsland controller={controller} />
+      <Group justify="center">
+        <Button
+          onClick={() => {
+            setPercent(0);
+            island.show('upload', upload(0));
+          }}
+        >
+          Start upload
+        </Button>
+        <Button
+          disabled={!uploading}
+          onClick={() => {
+            const next = Math.min(100, percent + 25);
+            setPercent(next);
+            island.update('upload', upload(next));
+          }}
+        >
+          +25%
+        </Button>
+        <Button onClick={() => island.show('timer', timer)}>Start timer</Button>
+        <Button
+          variant="default"
+          disabled={!island.activities.length}
+          onClick={() => island.dismiss(island.activities[0].id)}
+        >
+          Dismiss front
+        </Button>
+      </Group>
+    </Stack>
+  );
+}
+```
+
+An activity is an object with these fields; its `id` is the first argument of `show`:
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `label` | `string` | required | Accessible name of the activity, announced by a polite live region when it changes. Change it at milestones, not on every tick |
+| `compact` | `React.ReactNode` | required | What the pill shows, usually a DynamicIsland.Compact |
+| `expanded` | `React.ReactNode` | `–` | What the card shows when the pill is pressed. Without it the pill does not expand |
+| `minimal` | `React.ReactNode` | `–` | What the bubble shows when this activity is second in the queue. Without it, the first letter of the label |
+
+| Method | What it does |
+| --- | --- |
+| `show(id, activity)` | Adds the activity at the end of the queue; an id already there is replaced in place |
+| `update(id, patch)` | Merges the fields of an activity without moving it; an unknown id is ignored |
+| `dismiss(id)` | Removes the activity; the next one moves up |
+| `promote(id)` | Brings the activity to the front, as pressing the bubble does |
+| `expand()`, `collapse()` | Open or close the card of the first activity, when it has one |
+
+While the card is open the bubble hides, and it comes back when the card closes. With no activity the island stays as a small idle pill; render it only when you need it if you would rather it disappeared.
+
+## In an app header
+
+The island's place is the middle of a header. Here it sits in an `AppShell.Header` with no `controller`, so it renders the app-wide queue and any event handler can reach it through `dynamicIsland`. Save and Copy link show a short alert, an activity with no card that a timeout dismisses after two seconds; Sync shows its progress, with a card, and ends in an alert of its own. Press Sync, then Save: the alert spends its two seconds in the bubble, beside the sync.
+
+```tsx
+import { DynamicIsland, dynamicIsland, useDynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { AppShell, Avatar, Burger, Button, Group, Progress, Text } from '@mantine/core';
+import { IconCheck, IconCloudUpload, IconLink } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
+
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+// A short alert, from any event handler: an activity with no card that leaves after two seconds
+function flash(id: string, label: string, icon: React.ReactNode) {
+  clearTimeout(timers.get(id));
+  dynamicIsland.show(id, {
+    label,
+    compact: <DynamicIsland.Compact leading={icon}>{label}</DynamicIsland.Compact>,
+  });
+  timers.set(
+    id,
+    setTimeout(() => dynamicIsland.dismiss(id), 2000)
+  );
+}
+
+function sync(percent: number) {
+  return {
+    label: `Sync ${percent}%`,
+    compact: (
+      <DynamicIsland.Compact leading={<IconCloudUpload size={16} />} trailing={<b>{percent}%</b>}>
+        Syncing
+      </DynamicIsland.Compact>
+    ),
+    expanded: (
+      <>
+        <Text fw={700}>Syncing 12 notes</Text>
+        <Text fz="xs" opacity={0.7}>
+          {percent}% done
+        </Text>
+        <Progress value={percent} color="teal.4" size={5} mt="md" />
+      </>
+    ),
+    minimal: `${percent}%`,
+  };
+}
+
+function Demo() {
+  // No controller: the island renders the app-wide queue, which any handler can reach
+  const island = useDynamicIsland();
+  const [percent, setPercent] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (percent === null) return undefined;
+    if (percent === 100) {
+      dynamicIsland.dismiss('sync');
+      flash('synced', 'Synced', <IconCheck size={16} />);
+      setPercent(null);
+      return undefined;
+    }
+    if (percent === 0) dynamicIsland.show('sync', sync(0));
+    else dynamicIsland.update('sync', sync(percent));
+    const timeout = setTimeout(() => setPercent(percent + 10), 500);
+    return () => clearTimeout(timeout);
+  }, [percent]);
+
+  return (
+    <AppShell mode="static" header={{ height: 56 }} padding="md">
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group gap="xs" w={110} wrap="nowrap">
+            <Burger size="sm" aria-label="Open the menu" />
+            <Text fw={700}>Notes</Text>
+          </Group>
+          <DynamicIsland />
+          <Group w={110} justify="flex-end">
+            <Avatar size="sm" radius="xl" color="teal" />
+          </Group>
+        </Group>
+      </AppShell.Header>
+      <AppShell.Main>
+        <Group justify="center" mt={100}>
+          <Button variant="default" onClick={() => flash('saved', 'Saved', <IconCheck size={16} />)}>
+            Save
+          </Button>
+          <Button
+            variant="default"
+            onClick={() => flash('copied', 'Link copied', <IconLink size={16} />)}
+          >
+            Copy link
+          </Button>
+          <Button disabled={percent !== null} onClick={() => setPercent(0)}>
+            Sync
+          </Button>
+        </Group>
+        <Text ta="center" fz="sm" opacity={0.7} mt="md">
+          {island.activities.length} in the queue
+        </Text>
+      </AppShell.Main>
+    </AppShell>
+  );
+}
+```
+
+## Children or a queue
+
+Children describe one activity in JSX, which suits a component that owns its state. Name it with `activity`, the accessible label, or pass `activity={null}` for the idle pill. The bubble of a `Minimal` child calls `onMinimalClick`, announced as `minimalLabel`; without the handler it is only a picture. When the island has neither children nor `activity`, it renders its controller's queue.
+
+## Controlled state
+
+`expanded` and `onExpandedChange` control the card, of children or of a queue alike, and `defaultExpanded` sets where an island with children starts. `autoCollapse` closes the card after a delay in milliseconds; updating the activity does not restart it.
+
+```tsx
+import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { Button, Stack, Text } from '@mantine/core';
+import { useState } from 'react';
+
+function Demo() {
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <Stack align="center" gap="xl">
+      <DynamicIsland
+        activity="Export"
+        expanded={expanded}
+        onExpandedChange={setExpanded}
+        autoCollapse={4000}
+      >
+        <DynamicIsland.Compact leading="Export" trailing={<b>64%</b>} />
+        <DynamicIsland.Expanded>
+          <Text fw={700}>Exporting design-tokens.zip</Text>
+          <Text fz="xs" opacity={0.7}>Closes by itself after 4 seconds</Text>
+        </DynamicIsland.Expanded>
+      </DynamicIsland>
+      <Button variant="default" onClick={() => setExpanded((value) => !value)}>
+        {expanded ? 'Collapse' : 'Expand'} from outside
+      </Button>
+    </Stack>
+  );
+}
+```
+
+## Position
+
+`position="inline"`, the default, keeps the island in the flow of its parent: it reserves the height of the pill, and the card opens over the content below. Put it in an `AppShell.Header`, whose overflow must stay visible. `top` and `bottom` fix it to an edge of the viewport, inside the safe area, and the card opens away from that edge. `offset` is the distance from the edge: 0 inline, 12 px fixed.
+
+```tsx
+import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { Box, SegmentedControl, Stack } from '@mantine/core';
+import { useState } from 'react';
+
+type Position = 'inline' | 'top' | 'bottom';
+
+function Demo() {
+  const [position, setPosition] = useState<Position>('top');
+
+  return (
+    <Stack>
+      <SegmentedControl
+        data={['inline', 'top', 'bottom']}
+        value={position}
+        onChange={(value) => setPosition(value as Position)}
+      />
+      {/* A transformed box contains fixed children: top and bottom stay in this frame */}
+      <Box
+        h={200}
+        bd="1px solid var(--mantine-color-default-border)"
+        style={{ borderRadius: 'var(--mantine-radius-md)', overflow: 'hidden', transform: 'translateZ(0)' }}
+      >
+        <DynamicIsland activity="Recording" position={position}>
+          <DynamicIsland.Compact
+            leading={<Box w={10} h={10} bg="red.6" style={{ borderRadius: '50%' }} />}
+            trailing={<b>0:42</b>}
+          >
+            Recording
+          </DynamicIsland.Compact>
+        </DynamicIsland>
+      </Box>
+    </Stack>
+  );
+}
+```
+
+## Responsive sizes
+
+`size`, the height of the pill and the diameter of the bubble, `compactWidth` and `expandedWidth` take a number in px, any CSS length, or an object of breakpoints. The breakpoints are written as CSS media queries, so they never re-render the island. However wide you make them, the pill and the card never grow beyond the island's own width, and the pill shrinks to leave room for the bubble.
+
+```tsx
+import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';
+import { Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <DynamicIsland
+      activity="Now playing"
+      size={{ base: 32, sm: 40 }}
+      compactWidth={{ base: 180, sm: 260 }}
+      expandedWidth={{ base: '100%', sm: 420 }}
+    >
+      <DynamicIsland.Compact leading="♪" trailing={<b>2:14</b>}>
+        Blue Hour
+      </DynamicIsland.Compact>
+      <DynamicIsland.Expanded>
+        <Text fw={700}>Blue Hour</Text>
+        <Text fz="xs" opacity={0.7}>Resize the window: the pill follows the breakpoints</Text>
+      </DynamicIsland.Expanded>
+    </DynamicIsland>
+  );
+}
+```
+
+## Dismissing
+
+A horizontal swipe on the closed pill dismisses the first activity, so does Delete or Backspace when the pill has the focus; on the open card a drag selects text, as anywhere else. A vertical drag still scrolls the page. With a queue the activity leaves it; with children, `onDismiss` receives the activity's name and you remove it yourself. `swipeToDismiss={false}` turns the swipe off.
+
+## Accessibility
+
+| Key | On | What it does |
+| --- | --- | --- |
+| Enter, Space | The pill | Expands or collapses the card |
+| Tab | The open card | Moves through the controls of the card |
+| Escape | Anywhere in the island | Collapses the card and returns the focus to the pill |
+| Delete, Backspace | The pill | Dismisses the first activity |
+
+The pill is a button named after the activity's label, with `aria-expanded` and `aria-controls` pointing to the card. A closed card is `inert`, so its controls are out of the tab order. A polite live region reads the label of the first activity, and of the second while the bubble shows: change the label when something worth hearing happens, such as "Upload 50%", not on every percent.
+
+## Reduced motion
+
+When the system asks for reduced motion, or with `reducedMotion`, the island jumps to its new size and the content switches without the blur. Nothing else changes: the bubble, the queue and the keyboard work the same.
+
+## Styles API
+
+```tsx
+import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';
+
+function Demo() {
+  return (
+    <DynamicIsland activity="Build">
+      <DynamicIsland.Compact leading="CI" trailing="42/118">
+        refactor/auth
+      </DynamicIsland.Compact>
+      <DynamicIsland.Expanded>Running tests on refactor/auth</DynamicIsland.Expanded>
+      <DynamicIsland.Minimal>25</DynamicIsland.Minimal>
+    </DynamicIsland>
+  );
+}
+```
+
+## Server rendering
+
+The island renders on the server with the activities its controller holds, and the spring starts only in the browser. The app-wide `dynamicIsland` is one store per JavaScript module, which on a server is shared by every request: call it from event handlers and effects, never while rendering. To render activities on the server, create a controller per request with them, `createDynamicIsland([{ id: 'build', label: 'Build', compact: 'Building' }])`, and pass it to the island.
+
+## Props
+
+### DynamicIsland props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `activity` | `string \| null` | - | Label and identity for a declarative activity. Pass null for the idle pill. |
+| `autoCollapse` | `number` | - | Collapse after this many milliseconds. Disabled by default. |
+| `autoContrast` | `boolean` | - | Pick black or white text for the `color` background, white by default |
+| `color` | `MantineColor` | `'#000'` | Background of both shapes, `#000` by default |
+| `compactWidth` | `Length` | - | Compact pill width, in px or CSS units |
+| `controller` | `{ subscribe(listener: () => void): () => void; getSnapshot: () => DynamicIslandState; getServerSnapshot: () => DynamicIslandState; show: (id: string, activity: DynamicIslandActivity) => void; ... 4 more ...; collapse: () => void; }` | - | Shared queue. Omit the children to render its first two activities. |
+| `defaultExpanded` | `boolean` | - | Initial disclosure state for declarative activities |
+| `expanded` | `boolean` | - | Controlled disclosure state |
+| `expandedWidth` | `Length` | - | Expanded card width, in px or CSS units |
+| `minimalLabel` | `string` | `'Secondary activity'` | Label of a declarative secondary bubble |
+| `offset` | `string \| number` | - | Distance from the anchor edge |
+| `onDismiss` | `(id: string) => void` | - | Called when a horizontal swipe dismisses the front activity |
+| `onExpandedChange` | `(expanded: boolean) => void` | - | Called when the user requests a change to the disclosure state |
+| `onMinimalClick` | `() => void` | - | Action of a declarative secondary bubble |
+| `position` | `"inline" \| "top" \| "bottom"` | `'inline'` | Anchor to the parent or fix to a viewport edge |
+| `radius` | `MantineRadius \| number` | `38` | Corner radius of the expanded card, a theme radius or a number in px, `38` by default |
+| `reducedMotion` | `boolean` | - | Disable spring and blur transitions, in addition to the OS preference |
+| `size` | `Length` | - | Compact height and secondary bubble diameter |
+| `swipeToDismiss` | `boolean` | `true` | Allow horizontal swipes to dismiss the front activity |
+
+### DynamicIslandCompact props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `React.ReactNode` | - | Optional center content, truncated when space runs out |
+| `leading` | `React.ReactNode` | - | Icon or status on the leading edge |
+| `trailing` | `React.ReactNode` | - | Label or progress on the trailing edge |
+
+### DynamicIslandExpanded props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `React.ReactNode` | - | Details and interactive controls |
+
+### DynamicIslandMinimal props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `React.ReactNode` | - | Short label or icon for the secondary bubble |
+
+## Styles API reference
+
+### DynamicIsland Styles API reference
+
+**DynamicIsland selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-DynamicIsland-root` | Root element: reserves the compact height, or is fixed to a viewport edge |
+| shapes | `.mantine-DynamicIsland-shapes` | Layer of the pill and the bubble, drawn through the goo filter that joins them |
+| pill | `.mantine-DynamicIsland-pill` | Background of the pill and of the expanded card |
+| bubble | `.mantine-DynamicIsland-bubble` | Background of the secondary bubble |
+| clip | `.mantine-DynamicIsland-clip` | Window that animates between the compact and the expanded size |
+| toggle | `.mantine-DynamicIsland-toggle` | Invisible button over the pill that expands and collapses it |
+| content | `.mantine-DynamicIsland-content` | Layer as wide as the island that centres both presentations; percentage widths resolve against it |
+| compact | `.mantine-DynamicIsland-compact` | Container of the compact presentation |
+| summary | `.mantine-DynamicIsland-summary` | DynamicIsland.Compact root, a row of leading, body and trailing |
+| leading | `.mantine-DynamicIsland-leading` | Leading slot of DynamicIsland.Compact |
+| body | `.mantine-DynamicIsland-body` | Center slot of DynamicIsland.Compact, truncated when space runs out |
+| trailing | `.mantine-DynamicIsland-trailing` | Trailing slot of DynamicIsland.Compact |
+| expanded | `.mantine-DynamicIsland-expanded` | Container of the expanded presentation |
+| minimal | `.mantine-DynamicIsland-minimal` | Button of the secondary bubble |
+
+**DynamicIsland CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--di-color` | Background of the pill and the bubble |
+| root | `--di-text` | Text color, set by autoContrast; white when not set |
+| root | `--di-radius` | Corner radius of the expanded card |
+| root | `--di-offset` | Distance from the anchored edge |
+| root | `--di-size` | Height of the pill and diameter of the bubble |
+| root | `--di-compact-width` | Width of the compact pill |
+| root | `--di-expanded-width` | Width of the expanded card |
+
+**DynamicIsland data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-expanded` | The card is open | - |
+| root | `data-split` | The secondary bubble is visible | - |
+| root | `data-idle` | There is no activity | - |
+| root | `data-position` | Based on the position prop | inline \| top \| bottom |
+| root | `data-reduced` | The reducedMotion prop or the system preference reduces motion | - |

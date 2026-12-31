@@ -2,7 +2,7 @@
 
 > A pill for the header of a Mantine app, inspired by Dynamic Island: it carries whatever is running (an upload, a timer, a track, an agent), swells into a card of controls and splits off a second activity as a bubble.
 
-- Version: 1.0.1
+- Version: 1.0.2
 - Install: `npm install @gfazioli/mantine-dynamic-island`
 - Import: `import { DynamicIsland } from '@gfazioli/mantine-dynamic-island';`
 - Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-dynamic-island/styles.css';`
